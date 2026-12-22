@@ -1,6 +1,18 @@
 # LifeOS 2027 · Windows setup
 
-This is a private planner starter with Today, Inbox, All, task editing, completion and separate planned and deadline fields in India time. No notifications, Gmail integration or FitTrack access. Cloud reads currently return the most recently updated 1,000 records. Use sample data until you have tested real authentication and recovery.
+LifeOS is a private, single-owner task planner. Create, edit, complete and reopen tasks in India time (Asia/Kolkata). Use sample data until you have tested real authentication and recovery.
+
+### Planner behavior
+
+- **Today** includes plans for today, missed plans and unfinished tasks due today or earlier. **Inbox** includes unfinished work with no planned date. **All** shows all unfinished work and lets you page through completed history.
+- A missed plan keeps its original date. An overdue deadline is marked separately. Deadlines sort by date and actual deadline time, ahead of undated work. A deadline without a time sorts after timed deadlines on the same day and becomes overdue at the next IST midnight. The clock updates every 15 seconds while visible and on resume.
+- Cloud reads page through unfinished tasks by immutable ID, checking the remaining count even when the database returns short pages. Completed work loads separately, up to 30 records at a time, newest update first with ID as the tie-breaker. Today and Inbox show relevant recent completions. Use **All → Load older completed tasks** for earlier history. Refreshing or saving returns history to the first page.
+- The planner refreshes on open and on returning to the tab, coalescing rapid focus events. **Refresh** requests the latest data manually. **Last sync** records the last full successful read or save. A failed initial load offers a retry; a failed refresh keeps the previous list with a warning. A newer read or save supersedes an older read.
+- Save retries with unchanged input reuse a request ID while the editor remains open. Each write checks the stored version. If another edit wins, copy any unsaved changes before cancelling and reopening the latest task. Drafts do not survive a full browser reload or loss of authorization.
+
+### Limitations
+
+No automatic reminders, continuous cross-device sync, offline cloud writes, Gmail integration or FitTrack access. Separate database reads do not form a single transaction across devices; refresh to pick up concurrent changes. The full active list is held in memory and returned in one API response, so very large active collections remain subject to hosting response limits. Private request receipts currently retain prior task payloads indefinitely.
 
 ## 1 · Run locally first
 
@@ -18,10 +30,14 @@ Open http://localhost:3000. Use port 3000 consistently. If 3000 is busy, close t
     npm run typecheck
     npm run build
 
-Optional browser test before configuring cloud access, with the dev server stopped
+`npm test` runs synthetic Node tests, a mocked Supabase transport and the original migration against in-memory PGlite. No hosted database is required. Run the browser tests with other Next dev servers for this project stopped:
 
     npx playwright install chromium
     npm run e2e
+
+Playwright starts a fresh preview at `http://127.0.0.1:3127`, overrides the cloud settings with empty credentials and a loopback URL, and checks the task API is unavailable before testing IndexedDB. Set `CHROMIUM_PATH` to a compatible local executable if needed. CI uses Node 24, `npm ci`, type checking, lint, tests, a production build without credentials and local browser tests.
+
+Ordinary `npm run dev` uses the cloud when all four settings are present. Use a separate development Supabase project and synthetic data for cloud checks. Avoid pointing development or tests at production. Existing preview stores upgrade locally on first open; close older tabs if the browser blocks the upgrade.
 
 ## 2 · Keep a private Git history
 
@@ -69,6 +85,8 @@ Use your exact verified Google email and no trailing slash on APP_ORIGIN. Do not
 
 7. Sign in again. Create one synthetic task, refresh and verify a row in public.tasks. Try another browser with the same account. A different user must have no task access. The app checks both verified Google email and the database owner UUID. This does not prevent creation of other identity records if provider admission is broadened. Keep the OAuth testing audience limited.
 
+Server routes verify the session with Supabase on each task request and persist refreshed cookies when needed. Cookies are HTTP-only, SameSite=Lax and Secure on HTTPS origins. Task and authentication responses use private, no-store headers. The task API returns 401 for a missing or expired session, 403 for denied access or an origin mismatch, 409 for a conflicting edit, 500 for internal failures and 503 for unavailable services or incomplete configuration. A genuine access denial clears the private workspace. Retry after recovery, or sign in again.
+
 ## 5 · Vercel
 
 Import your private repository at https://vercel.com/new. Choose Next.js, Node 24 and the repository root. Leave the build command at the default. Deploy once without secrets to obtain a stable production domain. The setup-incomplete page is expected.
@@ -78,6 +96,10 @@ Import your private repository at https://vercel.com/new. Choose Next.js, Node 2
 - Redeploy. Open your exact production origin on Android and Windows. Sign in, edit a mock task on one, refresh on the other and confirm the change. Verify sign-out and direct unauthenticated /api/tasks access (401). Never depend on this build for deadline alerts.
 - If login loops check the owner UUID, verified email, enabled provider, exact domain and both callback URLs. If a save returns 403 verify APP_ORIGIN exactly matches the browser origin. Restart or redeploy after changing environment variables.
 
-## 6 · Recovery and future work
+## 6 · Backup and recovery
 
-Use independent encrypted Supabase database dumps before meaningful use and before schema changes. Follow https://supabase.com/docs/guides/platform/backups and test restoration in a separate project. Keep migration history and rebind only the verified owner if auth IDs change. Browser-only data is disposable. Do not rerun the initial migration to reset a populated project. Next priorities are session refresh testing, pagination, secure exports, failure recovery and reminder integration.
+1. Check the backup and retention options for your Supabase plan. Follow https://supabase.com/docs/guides/platform/backups. Keep independent encrypted dumps outside the repository and the project, especially before schema changes. Include the private owner and receipt tables, task records, functions, grants, policies and migration history. Document separately how the authentication identity will be restored.
+2. Test recovery in an isolated project with a verified owner. Preserve the original authentication UUID where possible. If it changes, plan a consistent transactional remapping of `life_private.owner.uid`, `public.tasks.owner_id` and `life_private.receipts.owner_id`. Updating the owner registration alone leaves existing tasks inaccessible.
+3. Compare record counts, IDs, versions, deadlines and completion timestamps. Check owner access, non-owner denial, a synthetic edit and replay behavior before accepting the restore. Keep a record of the test date and outcome.
+
+Production backups and restoration have **not** been verified by these automated tests. Browser preview data is disposable. Never rerun the initial migration to reset a populated project. Phase 0.2 requires no SQL migration.
