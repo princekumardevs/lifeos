@@ -1,0 +1,105 @@
+@import "tailwindcss";
+body {
+  color-scheme: dark;
+  background: #090909;
+  color: white;
+  font: 16px system-ui;
+}
+main {
+  width: min(94%, 720px);
+  margin: 5vh auto;
+  padding: 12px;
+}
+header,
+nav,
+article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header {
+  justify-content: space-between;
+}
+strong {
+  font-size: 21px;
+  letter-spacing: -1px;
+}
+small,
+footer,
+p {
+  color: #bbb;
+  font-size: 13px;
+  display: block;
+}
+h1 {
+  font-size: clamp(38px, 7vw, 64px);
+  letter-spacing: -0.06em;
+  font-weight: 600;
+}
+nav {
+  margin: 24px 0 40px;
+  border-block: 1px solid #292929;
+  padding: 10px 0;
+}
+button {
+  cursor: pointer;
+  padding: 10px 14px;
+  border-radius: 9px;
+  min-height: 46px;
+}
+button:hover,
+[aria-pressed="true"] {
+  background: #252525;
+}
+.solid {
+  background: white;
+  color: black;
+  font-weight: 600;
+}
+.solid:hover {
+  background: #ddd;
+}
+article {
+  border-bottom: 1px solid #333;
+  padding: 9px 0;
+}
+.entry {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.entry small {
+  margin-top: 5px;
+}
+p,
+footer {
+  margin: 26px 0;
+}
+.editor {
+  background: #181818;
+  padding: 18px;
+  border-radius: 14px;
+  margin: 16px 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 8px;
+}
+label {
+  font-size: 14px;
+  color: #ccc;
+  min-width: 0;
+}
+input {
+  background: #090909;
+  color: white;
+  display: block;
+  border: 1px solid #666;
+  border-radius: 8px;
+  padding: 9px;
+  width: 100%;
+  min-width: 0;
+  margin: 7px 0 15px;
+  font-size: 16px;
+}
