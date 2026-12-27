@@ -22,6 +22,12 @@ On a current request's 401 or access-denied 403, [sync](../lib/sync.ts) clears p
 
 All four tables enforce owner-specific SELECT RLS. Public, anonymous and authenticated direct writes are revoked. `habit_day` uses invoker rights. Only authenticated users get execute grants; `save_habit` checks the owner before privileged writes, uses a fixed empty search path, derives ownership from the session and never accepts an owner argument. Check actual hosted privileges, schema exposure and function owner in staging. Include all four tables and both RPCs in backup and recovery. Remap composite owner keys consistently if identity recovery requires it.
 
+### Goals
+
+`POST /api/goals` verifies exact configured origin, verified Google owner and registered UUID before processing private JSON. Both reads and changes use private no-store responses, validated payloads and empty error bodies. Never log requests, receipts, statements, notes, goal details or source titles. Access denial unmounts all private state and dialogs; origin failures retain the authorized draft. Preview storage is separate, persistent, unauthenticated and for synthetic data only.
+
+All five goal tables grant authenticated SELECT under owner RLS. Anonymous access and direct writes are revoked. `goal_snapshot()` uses invoker permissions. `save_goal` has an empty search path, checks `life_owner()` and derives ownership from `auth.uid()`. Composite foreign keys include that owner on both sides of each link. Include the five tables, task index, functions and private receipts in backup, identity recovery and grant checks. Hosted permissions, body logging and recovery require verification; receipt retention remains REL-002.
+
 ### Operational requirements
 
 - Keep the OAuth audience narrow, allow only required redirects and disable unused providers. Verify the exact Google identity before registering its UUID. See [setup](../README.md#google-oauth-and-owner-registration). Never open access to diagnose login problems.

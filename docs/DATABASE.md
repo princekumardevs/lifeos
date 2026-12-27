@@ -1,6 +1,21 @@
 # Database and data contracts
 
-Run the [initial migration](../supabase/migrations/202612220001_tasks.sql), [daily planning migration](../supabase/migrations/202612270001_daily_planning.sql) and [habit migration](../supabase/migrations/202612270002_habits.sql) in order on a new project. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
+Run [tasks](../supabase/migrations/202612220001_tasks.sql), [daily planning](../supabase/migrations/202612270001_daily_planning.sql), [habits](../supabase/migrations/202612270002_habits.sql) and [goals](../supabase/migrations/202612270003_goals.sql) in order on a new project. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
+
+## Phase 5 upgrade order
+
+1. Rehearse on synthetic staging from both an empty project and populated Phase 4. Confirm PostgreSQL 15+ (`UNIQUE NULLS NOT DISTINCT`), schema, roles, function ownership, independent encrypted backup and tested recovery. Obtain release authorization separately.
+2. Pause writes and drain requests. Compare installed migrations and capture counts, versions and checks of owner, revision, receipts, tasks, focus, activity, habits, rules, logs and corrections securely. Stop on drift.
+3. On Phase 4 apply **only `202612270003_goals.sql`**, once as one transaction. It builds a unique `(owner_id,id)` task index for the foreign key; allow time for the index build and write lock. No seed, record updates or replacements of earlier functions. Check unchanged data, five empty tables, owner-only RLS, revoked writes and PostgREST visibility/permissions for `goal_snapshot` and `save_goal`.
+4. Deploy the matching app with existing settings after verification. Refresh clients; check sign-in, isolation, competing edits, lost-response replay, source links, history and statement persistence with approved synthetic records. Recheck tasks and habits before resuming use.
+5. On failure verify transactional rollback. After commit, roll the app back to Phase 4 if necessary, retain new data and receipts, and repair via reviewed forward migration.
+
+## Goal contract
+
+- `goals` uses `(owner_id,id)` and one integer version. `save_goal` derives the owner, records `{goal: item}` in private receipts, locks the parent and compares its version before any child mutation. Replays return before changes; mismatches and stale edits raise `40001`. Goal writes leave planner revisions and habit versions alone.
+- `goal_observations` appends `(owner_id,goal_id,seq)` rows with stable entry UUID, absolute value, IST day, note and write instant. `seq` is the new parent version. The latest revision per entry wins; sort by corrected day then original sequence. Dates run from goal start through today, including measurements after a deadline. Signed quantities support ±1 billion and three decimal places.
+- `goal_milestones` has a per-goal UUID, name, date, order, archive flag and an ordered array of completion/reopening events appended only by the RPC. Observations or any such event permanently lock start, kind, baseline, target and unit. Archiving never deletes evidence.
+- `goal_links` references one task or habit per row. Composite owner keys enforce identity even for the privileged writer. Unlink removes just that relationship. `goal_visions` has a separate version per owner and calendar year (1–9999); clearing the text retains the version.
 
 ## Phase 4 upgrade order
 

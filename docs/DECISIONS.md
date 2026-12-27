@@ -46,6 +46,11 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 - **ADR-023 — Dated rules.** Store inclusive versions and an exclusive retirement date. Tomorrow is the first mutable day; today remains correctable under its existing target. A per-habit row lock and independent daily versions serialize decisions without conflicting across unrelated logs. Undo retains an unlogged row so stale version-zero writes cannot recreate a cleared log. Previous values have their own correction history independent of receipt retention.
 - **ADR-024 — Bounded habit reads.** One stable invoker projection keeps detail and streaks consistent without changing the planner revision. SQL computes lifetime runs; the browser computes short ratios from the returned days. Preview mirrors lifetime logic in TypeScript, checked against synthetic SQL results. The cost is a lifetime scan for the inspected habit. Revisit if measured history latency warrants caching and correction invalidation. Native dialogs and CSS suffice; no new dependencies.
 
+## Phase 5 decisions · Adopted locally
+
+- **ADR-025 — Measurement integrity.** Lock the start and measurement definition after the first observation or completion event, including a subsequently reopened or archived step. Use archive and create for a materially different target. This keeps evidence interpretable without effective-dated goal versions. Append corrections under stable entry IDs and use original insertion order for same-day ties.
+- **ADR-026 — Goal consistency.** Serialize changes per goal. Concurrent edits to different steps can conflict, but the parent version also protects measurement locks, link edits and transition history. Year statements are independent. Use one stable read for this owner's goals and linked tasks, plus existing habit status. Measure full history size under REL-008 before introducing pagination. Use a small SVG with an equivalent text list; no new library.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

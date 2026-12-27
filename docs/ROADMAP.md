@@ -82,14 +82,16 @@ Keep these separate from Phase 0.2's automated results. Follow [hosted acceptanc
 
 ### Phase 4 — Habits and routines · In progress
 
-**Local increment ready for review:** HAB-001 (four habit types, routines, effective daily/weekday rules, Today and retirement) and HAB-002 (dated corrections, streaks, consistency and heatmap). [Migration and hosted acceptance](DATABASE.md#phase-4-upgrade-order) remain open. Weekly quotas, advanced schedules and task review summaries are deferred. Phase 3 scope is unchanged.
+**Owner reports deployment at `3df29e5`:** HAB-001 (four habit types, routines, effective daily/weekday rules, Today and retirement) and HAB-002 (dated corrections, streaks, consistency and heatmap). Independent hosted acceptance remains open. Weekly quotas, advanced schedules and task review summaries are deferred. Phase 3 scope is unchanged.
 
 - **Objective and scope:** define schedules, group daily routines, log or correct occurrences, excuse skips and calculate consistency.
 - **Dependencies and boundary:** date helpers, owner-isolated records and Today. Manual logging first; no dependency on FitTrack or notification delivery.
 - **Acceptance and verification:** test schedule changes, planned rest, partial weeks, corrections and duplicate taps. Check every denominator against synthetic logs.
 - **Risk and exit:** retroactive rules can misstate adherence. Exit when past schedules remain explainable and common completion takes one tap.
 
-### Phase 5 — Goals and 2027 vision board · Planned
+### Phase 5 — Goals and year-selectable vision board · In progress
+
+GOL-001 and GOL-002 implemented locally. [Upgrade](DATABASE.md#phase-5-upgrade-order), hosted isolation, recovery and physical-device acceptance are outstanding. Private board imagery remains deferred.
 
 - **Objective and scope:** define measurable targets, milestones, linked actions, reviews and a year-selectable vision board.
 - **Dependencies and boundary:** tasks, habits and dated entries. Support arbitrary years; never auto-create personal examples.

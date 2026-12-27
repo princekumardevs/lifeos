@@ -67,6 +67,18 @@ One-off local PGlite sample: 24 synthetic daily habits × 365 days (8,760 logs),
 
 Before release, [rehearse the migration](DATABASE.md#phase-4-upgrade-order) and recovery. In authorized staging verify the real gateway and roles, grant denial, simultaneous edits on separate connections, lost-response replay, expiry during logging, resume at IST midnight, historical correction after a target change, retired history and unchanged task progress. Check TalkBack, Windows keyboard and zoom, native numeric input and reachability on actual hardware.
 
+### Phase 5 local verification
+
+Baseline `3df29e5` on Windows: lint, standalone typecheck, production build, 42 Node tests and 20 Chromium tests passed. Builds use synthetic loopback overrides. The preview and configured loopback servers exercise separate modes.
+
+Final local run, Node 26.15.1: lint, standalone typecheck and production build passed. **51 Node + 24 Chromium = 75 passed, 0 failed, 0 skipped.** Includes all 62 previous cases. Inspected 48 synthetic goal screenshots across both themes, adjusted narrow milestone controls and dates, expanded dock spacing in Goals and aligned desktop board cards. A repeat run exposed a selection reset while linking two actions quickly; the picker now waits for the pending save. The browser flow verifies both links, completion and retirement across an IST month boundary.
+
+[Goal tests](../tests/goals.test.mjs) cover measurement direction, precision, ordering, corrections, date ranges, archival, independent year statements, milestones and the API. PGlite checks fresh and populated migrations, compares prior data including receipts before and after, rejects cross-owner links and direct writes, and forces a version failure after history insertion to verify rollback. The observation key plan check disables sequential scans to test index availability on a tiny fixture; it does not measure hosted performance. PGlite uses one connection.
+
+[Goal browser flows](../tests/goals.spec.ts) cover creation, review, corrections, source navigation, completion, ordering, recovery, competing edits, both themes and reflow. [Access checks](../tests/access.spec.ts) cover private responses, foreign origins, independent failure, same-request retry and session denial. Set `LIFEOS_SCREENSHOTS` to a directory outside Git for 12 synthetic goal captures at each of 360, 390, 768 and 1440px.
+
+Before release, follow the [upgrade order](DATABASE.md#phase-5-upgrade-order). Verify actual hosted privileges and identity, recovery, multi-connection contention, real gateway errors, privacy of platform logs, and response size with longer histories. Verify Android keyboard and TalkBack, Windows keyboard and zoom, cross-device refresh, linked source changes and IST rollover on real hardware.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.

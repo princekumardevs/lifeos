@@ -9,11 +9,11 @@ import type { HabitState } from "./use-habits";
 const labels = { done: "Completed", failed: "Unsuccessful", partial: "Partial", unlogged: "Unlogged", excused: "Excused", rest: "Rest" };
 const symbols = { done: "✓", failed: "×", partial: "◐", unlogged: "?", excused: "↷", rest: "–" };
 const timestamp = new Intl.DateTimeFormat("en-IN", { timeZone: zone, dateStyle: "medium", timeStyle: "medium" });
-function schedule(rule: Rule) {
+export function schedule(rule: Rule) {
   const days = rule.days.length === 7 ? "Daily" : rule.days.map(n => weekdays[n - 1]).join(", ");
   return rule.target ? `${days} · ${rule.target} ${rule.unit}` : days;
 }
-function describe(h: Habit, day: string, log?: Outcome) {
+export function describe(h: Habit, day: string, log?: Outcome) {
   if (day < h.start) return `Starts ${h.start}`;
   if (h.retired && day >= h.retired) return `Retired ${h.retired}`;
   const rule = ruleOn(h, day);

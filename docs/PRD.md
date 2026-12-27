@@ -6,7 +6,7 @@ LifeOS is a private personal operating system for one owner. The first major mil
 
 The owner moves between an Android smartphone for quick actions and a Windows laptop for planning, study and development. Current interests include engineering education, placements, software projects, training and personal finance. These inform requirements; they are not records to create. Defaults are Asia/Kolkata, INR and a Monday week start. The planner currently uses IST; currency and week preferences belong to future features.
 
-**Release boundary:** the owner reports Phase 2 deployed and verified at `b2f4605`, including partial Phase 3 foundations. Habits are local pending review, migration and hosted acceptance. Development also supports an isolated preview. Module status describes repository scope.
+**Release boundary:** the owner reports Phase 4 deployed at `3df29e5`. Phase 5 goals are local pending review, migration and hosted acceptance. Development also supports an isolated preview. Module status describes repository scope.
 
 ## Problems and outcomes
 
@@ -105,7 +105,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 5. Habits and Routines
 
-**P1 · Status:** HAB-001 and HAB-002 implemented locally. Hosted acceptance pending.
+**P1 · Status:** HAB-001 and HAB-002 deployed per owner report. Independent hosted acceptance pending.
 
 **Purpose and workflow.** Help the owner build consistency without logging an activity twice. Define a target and schedule, group it into morning or evening routines, log or excuse today's occurrence, then review and correct history.
 
@@ -121,15 +121,15 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 6. Goals and Vision Board
 
-**P1 · Status:** planned.
+**P1 · Status:** GOL-001 and GOL-002 implemented locally. Hosted acceptance pending.
 
 **Purpose and workflow.** Turn aspirations into measurable actions. Define a baseline, target, deadline and milestones, link tasks and habits, record progress and review the next step.
 
-**Core and expansion.** Support long-term, annual, quarterly and monthly goals and weekly targets. Include numeric, milestone-based, project, learning, financial and fitness goals. Add dependencies, progress history, reviews and a visual board organized by a selectable year.
+**Scope.** Name, category (including free text), optional description and motivation, display order, start and optional target date. Week (Monday first), month, quarter and year shortcuts fill ordinary inclusive dates. Custom intervals may span years. The board includes archived and reached goals whenever start ≤ 31 December and the target date is absent or ≥ 1 January of the selected year. Switching years changes the view; each statement belongs to one year. Progress is current. Past board views do not freeze historical metadata.
 
-**Data and boundaries.** Keep period, unit, progress direction, target, entries, milestone state and source links. Use authorized summaries from finance, learning, projects and FitTrack. Vision imagery and personal objectives remain private.
+**Measurement.** Numeric progress = `(current − baseline) / (target − baseline)`. Baseline and target differ. Use signed values within ±1 billion with up to three decimals. Current starts at the labelled baseline. Keep the latest correction for each observation, then use the latest date and last original entry on that date. Compare absolute values. Example: 0 → 10 at 12 is 120%; 80 → 70 at 82 is −20%. Clamp only the bar. Milestone progress = completed / unarchived steps, unavailable for zero eligible steps. Reopening and corrections can reverse attainment. Archive state is separate. Start and measurement lock permanently on first observation or completion; archive and create a replacement for a different measure.
 
-**States and acceptance.** Offer a blank goal builder. Flag unavailable metrics, invalid units and dependency cycles. Support decreasing targets and avoid dividing by zero. A review can explain each progress value and reveal the next actionable step. Changing the selected year preserves previous goals.
+**Review.** Show dated evidence, prior values and transition history, upcoming steps by display order and current task/habit status. Links survive completion and retirement. Source actions do not count toward measurements. Today shows the next milestone for up to three started, active goals. Private images, dependencies, external sources and broader journal reviews remain outside this increment.
 
 **Synthetic tests only:** 20 strict pull-ups, first clean muscle-up, continuous 5 km run, complete a GenAI curriculum, build an AI SaaS, graduate from engineering college or start a first full-time job. Never seed these into production.
 

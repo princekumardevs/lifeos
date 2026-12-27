@@ -4,12 +4,21 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
-### Phase 4 — Habits and routines · local
+### Phase 5 — Goals and vision board · local
+
+- **GOL-001:** measurable goals, dated corrections, milestone history, source links, filters, individual review, archiving and Today milestones.
+- **GOL-002:** year navigation, independent statements and life area cards linking to the same goals across years.
+- **Local evidence:** [verification](TESTING.md#phase-5-local-verification) passed lint, typecheck, build, 51 Node and 24 Chromium tests. Reviewed 48 synthetic goal screenshots.
+- **Upgrade:** [202612270003_goals.sql](DATABASE.md#phase-5-upgrade-order) after Phase 4 and before the app. No dependency or environment changes. Hosted acceptance remains open.
+
+## Phase 4 release · owner-reported deployment at `3df29e5`
+
+### Phase 4 — Habits and routines
 
 - **HAB-001:** daily and weekday schedules, groups, display order, four log types, future starts, effective rule changes, retirement and separate Today controls.
 - **HAB-002:** dated corrections, strict streaks, weekly and monthly consistency, inspectable calendar and explicit missing, failed, partial, rest and excused states.
 - **Local evidence:** [verification](TESTING.md#phase-4-local-verification) passed lint, typecheck, build, 42 Node tests and 20 browser tests, including the existing 47 cases.
-- **Upgrade:** [202612270002_habits.sql](DATABASE.md#phase-4-upgrade-order) before the app. No new configuration or dependencies. Local review only. Weekly quotas, advanced schedules and task review integration remain deferred.
+- **Upgrade:** [202612270002_habits.sql](DATABASE.md#phase-4-upgrade-order) before the app. No new configuration or dependencies. Weekly quotas, advanced schedules and task review integration remain deferred.
 
 ## Phase 2 release · owner-reported deployment at `b2f4605`
 

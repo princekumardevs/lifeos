@@ -2,8 +2,13 @@ import { expect, test } from "@playwright/test";
 
 const origin = "http://127.0.0.1:3128";
 
+function emptyGoals() {
+  const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+  return { today, goals:[], visions:[], tasks:[] };
+}
+
 test("configured root slash accepts same-origin posts and rejects foreign origins", async ({ request }) => {
-  for (const path of ["/auth", "/api/tasks", "/api/habits"]) {
+  for (const path of ["/auth", "/api/tasks", "/api/habits", "/api/goals"]) {
     const denied = await request.post(origin + path, { headers: { origin: "https://foreign.invalid" } });
     expect(denied.status()).toBe(403);
     expect(denied.headers()["cache-control"]).toContain("no-store");
@@ -22,6 +27,9 @@ test("configured root slash accepts same-origin posts and rejects foreign origin
   const habits = await request.post(origin + "/api/habits", { headers: { origin }, data: {} });
   expect(habits.status()).toBe(401);
   expect(habits.headers()["cache-control"]).toContain("private");
+  const goals = await request.post(origin + "/api/goals", { headers: { origin }, data: {} });
+  expect(goals.status()).toBe(401);
+  expect(goals.headers()["cache-control"]).toContain("private");
 });
 
 test("independent habit loading and failure; expired habit save removes all private content", async ({ page }) => {
@@ -35,6 +43,7 @@ test("independent habit loading and failure; expired habit save removes all priv
       const {day} = route.request().postDataJSON().query;
       return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
     }
+    if (url.pathname === "/api/goals") return route.fulfill({json:emptyGoals()});
     if (url.pathname !== "/api/habits") return route.continue();
     expect(url.search).toBe("");
     await waiting;
@@ -64,6 +73,7 @@ test("loss of session during save removes the private workspace and draft", asyn
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === "/api/goals") return route.fulfill({json:emptyGoals()});
     if (url.pathname === "/api/habits") return route.fulfill({ status: 503 });
     if (url.pathname !== "/api/tasks") return route.continue();
     if (denied) return route.fulfill({ status: denied });
@@ -96,6 +106,7 @@ test("a lost habit response retries the same receipt", async ({ page }) => {
       const {day} = route.request().postDataJSON().query;
       return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
     }
+    if (url.pathname === "/api/goals") return route.fulfill({json:emptyGoals()});
     if (url.pathname !== "/api/habits") return route.continue();
     const {day,change} = route.request().postDataJSON();
     if (change) {
@@ -111,6 +122,47 @@ test("a lost habit response retries the same receipt", async ({ page }) => {
   await page.getByLabel("Complete Water plants").click();
   await page.getByRole("button",{name:"Retry habit save"}).click();
   await expect(page.getByLabel("Undo Water plants")).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
+});
+
+test("independent goal loading, retry identity and expired save remove the entire workspace",async({page})=>{
+  let release!:()=>void;
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  let fail=true;
+  const attempts:string[]=[];
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin) return route.abort();
+    const {today:day}=emptyGoals();
+    if(url.pathname==="/api/tasks") return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
+    if(url.pathname==="/api/habits") return route.fulfill({json:{day,today:day,detail:null,habits:[],logs:[],corrections:[],streaks:null}});
+    if(url.pathname!=="/api/goals") return route.continue();
+    expect(url.search).toBe("");
+    await wait;
+    if(fail) return route.fulfill({status:503});
+    const {change}=route.request().postDataJSON();
+    if(change){
+      attempts.push(JSON.stringify(change));
+      return attempts.length===1 ? route.abort() : route.fulfill({status:401});
+    }
+    return route.fulfill({json:emptyGoals()});
+  });
+  await page.goto(origin);
+  await expect(page.getByText("Loading goals…")).toBeVisible();
+  await expect(page.getByLabel("Add task")).toBeEnabled();
+  release();
+  await expect(page.getByText(/Couldn’t refresh goals/)).toBeVisible();
+  fail=false;
+  await page.getByText("Retry goals").click();
+  await page.getByRole("button",{name:"Goals",exact:true}).click();
+  await page.getByText("Add goal",{exact:true}).click();
+  await page.getByLabel("Goal name").fill("Private synthetic");
+  await page.getByLabel("Measure by").selectOption("milestone");
+  await page.getByRole("button",{name:"Save"}).click();
+  await page.getByRole("button",{name:"Retry save"}).click();
+  await expect(page.getByRole("heading",{name:"Sign in to LifeOS"})).toBeVisible();
+  await expect(page.locator("dialog,.workspace")).toHaveCount(0);
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toEqual(attempts[1]);
 });

@@ -1,6 +1,8 @@
 # Design system · Obsidian
 
-**Selected by the owner for LifeOS.** The [stylesheet](../app/style.css) implements Obsidian for the planner and access states. The destinations are Today, Inbox, Upcoming, All tasks and Habits. Daily review opens inside Today.
+**Selected by the owner for LifeOS.** The [stylesheet](../app/style.css) implements Obsidian for the planner and access states. The destinations are Today, Inbox, Upcoming, All tasks, Habits and Goals. Daily review opens inside Today.
+
+**Goals.** Place the labelled target control in the phone header and below Habits in the desktop sidebar. Keep capture and the five phone dock destinations reachable. Use a continuous list with unclipped values, an accessible capped progress bar and next action. The vision board groups by life area with a prominent year, optional statement and monochrome cards. Use a native editor, visible lock explanation, keyboard discard confirmation and inline retry. Pair the SVG trend with dated text and units. Today shows up to three next milestones only.
 
 **Habits.** Keep a separate grouped checklist after Today’s tasks. Use the same reachable add action on Habits, native editor and date controls. Habit names open history. Show measured values in text and cap only the visual bar. Pair each calendar date with a state symbol, a visible legend and an accessible date, outcome and quantity. Underline today, outline selection and provide an alternative date input. Keep previous values and correction times below the selected day. Use existing theme tokens, focus rings and reduced-motion rules.
 

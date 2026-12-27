@@ -2,12 +2,15 @@
 
 [Repository](https://github.com/princekumardevs/lifeos) · [Production](https://lifeos-beta-azure.vercel.app) · [Roadmap](docs/ROADMAP.md)
 
-LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports Phase 2 of the task planner deployed and verified at `b2f4605`. Phase 4 habits are implemented locally, pending review and hosted acceptance. The 2027 milestone does not limit which years the planner supports.
+LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports Phase 4 deployed at `3df29e5`. Phase 5 goals and vision board are implemented locally, pending migration and hosted acceptance. The 2027 milestone does not limit which years the planner supports.
 
 **Stack:** Next.js App Router, React, strict TypeScript, Tailwind CSS, Zod, Supabase Auth and PostgreSQL with row-level security (RLS). IndexedDB powers a development preview. GitHub Actions runs checks; Vercel hosts the app.
 
 ## Using the planner
 
+- **Goals → Add goal.** Choose a numeric target or equally weighted milestones. Enter a category or use a suggestion. Choose custom dates or fill a week, month, quarter or year around the start. Lower display orders come first. After an observation or milestone completion, start and measurement are locked; archive and create a replacement to change them. Restore from the Archived status filter.
+- **Goal details.** Record absolute values with an IST date and optional note. Correct an entry to retain its previous value in history. [Progress rules](docs/PRD.md#6-goals-and-vision-board) support either direction. Review a date range, edit milestone order and link existing tasks and habits. Open a linked name for its current record. Completing a source action leaves goal progress unchanged. Today highlights up to three next milestones.
+- **Vision board.** Choose a year, add its optional statement and open any overlapping goal. A goal with no end date continues through subsequent years. The board includes archived goals and shows current progress.
 - **Tasks.** Add a title and save. Today defaults to today's plan; Inbox defaults to unplanned, including tasks with only a deadline. Optionally add a description, priority and a suggested or custom category. Use **All tasks** or **Inbox** to search titles and descriptions, apply filters and reset them.
 - **Habits → Add habit.** Choose boolean, avoidance, numeric or duration (minutes), a start date from today, routine and display order. Select weekdays or Daily. Type and start stay fixed. Edit the name, group or order immediately. Rule changes and permanent retirement take effect tomorrow at the earliest.
 - **Today** also shows scheduled habits, grouped separately from tasks. Tap the check to complete or undo, explicitly confirm avoidance or failure, or use **Log** to record an amount. Use **…** or **Log** for an excuse or correction. Select the name to inspect history, edit or retire. Select a date to correct a past scheduled day. [Streak and consistency examples](docs/PRD.md#5-habits-and-routines) explain missing days and exclusions.
@@ -17,7 +20,7 @@ LifeOS is a private web app for one owner, designed for an Android phone and Win
 - The [Obsidian interface](docs/DESIGN_SYSTEM.md) opens in dark mode. Switch themes from the header or sidebar. Use **+** to add a task, select a title to edit, and use **Owner account → Sign out** in cloud mode.
 - Plan and deadline are separate. Missed plans retain their date. Deadlines sort first, with timed deadlines before date-only deadlines on the same date. A date-only deadline becomes overdue at the next India Standard Time (IST) midnight. The visible clock updates every 15 seconds and on resume. **Deadlines do not send alerts.**
 - Cloud reads fetch all active pages by ID, checking counts even on short pages. Completed pages in All tasks and Inbox contain up to 30 matches, latest update first, then descending ID. Use **Load older completed tasks** for more. A full refresh, search, history lookup or save resets paging.
-- Opening or returning to the tab triggers a refresh, with rapid events coalesced. **Refresh** reads tasks and the visible habit view. **Last sync** tracks the task snapshot. Habit failures show their own retry and last successful read when available. A failed background read keeps prior results for the same view with a warning.
+- Opening or returning to the tab triggers a refresh, with rapid events coalesced. **Refresh** reads tasks and visible habit and goal data. **Last sync** tracks the task snapshot. Habit and goal failures show their own retry and last successful read when available. A failed background read keeps prior results for the same view with a warning.
 - Retry an unconfirmed save with unchanged inputs while the editor remains open. On a version conflict, copy your edits, cancel, reopen the latest task and reconcile. Reloading or losing access clears drafts.
 
 There is no continuous sync or offline cloud write queue. A concurrent write during a full read can require retry. All active tasks must fit in one API response and client memory, so very large collections can hit hosting limits. Private receipts retain prior payloads indefinitely. See [open reliability work](docs/BACKLOG.md).
@@ -52,7 +55,7 @@ Install Chromium once if needed. Build first and stop other Next development ser
 
 ## Configure a new development cloud
 
-1. Create a separate [Supabase project](https://supabase.com/dashboard) in a suitable region. Check plan terms and store its database password in a password manager. Keep FitTrack separate. On a **fresh project only**, run the [initial migration](supabase/migrations/202612220001_tasks.sql), [daily planning](supabase/migrations/202612270001_daily_planning.sql), then [habits](supabase/migrations/202612270002_habits.sql) once each in SQL Editor. For populated projects follow the [upgrade order](docs/DATABASE.md#phase-4-upgrade-order).
+1. Create a separate [Supabase project](https://supabase.com/dashboard) in a suitable region. Check plan terms and store its database password in a password manager. Keep FitTrack separate. On a **fresh project only**, run the [initial migration](supabase/migrations/202612220001_tasks.sql), [daily planning](supabase/migrations/202612270001_daily_planning.sql), [habits](supabase/migrations/202612270002_habits.sql) and [goals](supabase/migrations/202612270003_goals.sql) once each in SQL Editor. For populated projects follow the [upgrade order](docs/DATABASE.md#phase-5-upgrade-order).
 2. In Command Prompt run `copy .env.example .env.local` only if no local file exists. Edit the local file privately. Use Supabase Connect or API settings for the URL and publishable key.
 
 | Server setting | Development value or source |
@@ -80,7 +83,7 @@ Keep the repository private. Check `git status --short` before sharing changes. 
 
 ## Vercel deployment and recovery
 
-**Existing Phase 2 installation:** follow the [database upgrade order](docs/DATABASE.md#phase-4-upgrade-order) before deploying this application. Rehearse on synthetic staging, verify an independent backup and obtain authorization first.
+**Existing Phase 4 installation:** follow the [database upgrade order](docs/DATABASE.md#phase-5-upgrade-order) before deploying this application. Rehearse on synthetic staging, verify an independent backup and obtain authorization first.
 
 The production site already exists. For an authorized new setup, import the private repository at [Vercel](https://vercel.com/new), select Next.js, Node 24, repository root and default build. A first deploy without settings can establish a stable origin. Use a separately configured production Supabase project. Verify its schema and owner registration before use. Set Supabase Site URL to the production HTTPS origin and allow that origin's `/auth/callback` URL. Google still redirects to Supabase. Keep localhost on the development project.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. Tasks and habits share the workspace and authentication. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
+LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. Tasks, habits and goals share the workspace and authentication. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
 
 ## Current system
 
@@ -18,10 +18,11 @@ flowchart LR
   D -->|RPC| F["Owner and save functions"]
   F --> T
   F --> H["Habits, rules, logs and corrections"]
+  F --> B["Goals, milestones, observations, links and year statements"]
   F --> V["Private owner and receipts"]
 ```
 
-The browser follows OAuth redirects. The planner makes same-origin task and habit requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
+The browser follows OAuth redirects. The planner makes same-origin task, habit and goal requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
 
 ### Technology inventory
 
@@ -34,6 +35,12 @@ The browser follows OAuth redirects. The planner makes same-origin task and habi
 | Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
 
 See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need. No service worker or PWA installation flow exists.
+
+## Goals and linked actions
+
+[Goals](../app/goals.tsx) and Today use [goal state](../app/use-goals.ts) inside the authenticated workspace. Goals and habits share [request handling](../app/use-module.ts) for superseded reads, resume, retries, conflicts and access loss, with independent state. [POST /api/goals](../lib/goal-api.ts) accepts `{}` or a change, calls `save_goal` for writes and validates `goal_snapshot`. The snapshot includes goals, all evidence and revisions, linked tasks and vision statements. Goal filters, charts, board years and progress use [pure rules](../lib/goals.ts) locally. One response must fit memory and hosting limits, including on Today. See REL-008.
+
+Task options use active and paged completed rows; linked tasks are returned even beyond those pages. Prefer the higher source version. Habit information comes from the current habit read and can fail independently. Open the existing task editor or habit history by ID. No source completion updates goal evidence. [Preview](../lib/local-goals.ts) uses `lifeos-goals` v1 with transactional records and receipts. It reads stable source IDs from the original stores separately; there is no cross-database transaction or source deletion.
 
 ## Habit reads and synchronization
 
