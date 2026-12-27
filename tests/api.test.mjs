@@ -1,9 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { authorize, errorStatus } from "../lib/access.ts";
+import { appOrigin, authorize, errorStatus, sameOrigin } from "../lib/access.ts";
 import { readTasks, taskResponse } from "../lib/task-api.ts";
-import { activeFor, historySize } from "../lib/tasks.ts";
+import { activeFor, clearFilters, historySize } from "../lib/tasks.ts";
+
+test("canonical application origin permits root slash, localhost and standard URL normalization", () => {
+  for (const [raw, expected] of [
+    ["HTTPS://Planner.EXAMPLE:443/", "https://planner.example"], ["http://localhost:3000", "http://localhost:3000"],
+    ["http://127.0.0.1:81/", "http://127.0.0.1:81"], ["http://[::1]:3000/", "http://[::1]:3000"],
+  ]) {
+    const origin = appOrigin(raw);
+    assert.equal(origin, expected);
+    for (const path of ["/auth", "/api/tasks"]) {
+      const request = headers => new Request(expected + path, { method: "POST", headers });
+      assert.ok(sameOrigin(request({ origin: expected }), origin));
+      assert.ok(!sameOrigin(request({ origin: "https://foreign.invalid", host: expected, "x-forwarded-host": expected }), origin));
+      assert.ok(!sameOrigin(request({}), origin));
+    }
+  }
+});
+test("invalid origin settings fail closed including normalized-away paths and credentials", () => {
+  for (const value of [undefined, "", "null", "https:example.org", "file://localhost", "https://", "https:///host",
+    "https://x:99999", "http://host:", "https://a:b@host", "https://@host", "https://host/path",
+    "https://host/a/..", "https://host/?", "https://host#x", "https://host?x=1", "https://host/#", "http://h\\x"]) {
+    assert.equal(appOrigin(value), "");
+    assert.equal(sameOrigin(new Request("https://x", { headers: { origin: "" } }), appOrigin(value)), false);
+  }
+});
 
 const email = "owner@example.invalid";
 const user = { email, email_confirmed_at: "2026-12-01", app_metadata: { provider: "google" } };
@@ -67,7 +91,7 @@ function row(done, n) {
 
 // Exercise the installed PostgREST query builder with an entirely in-memory
 // fetch implementation, including Content-Range caps smaller than our limit.
-function database(rows, cap = 1000) {
+function database(rows, cap = 1000, afterActive = () => {}) {
   const calls = [];
   const client = createClient("https://example.invalid", "synthetic", {
     accessToken: async () => "synthetic",
@@ -79,6 +103,10 @@ function database(rows, cap = 1000) {
       assert.equal(params.get("done"), `eq.${done}`);
       assert.equal(params.get("order"), done ? "updated_at.desc,id.desc" : "id.asc");
       let found = rows.filter((t) => t.done === done);
+      if (new URL(url).pathname.endsWith("/rpc/search_completed")) {
+        const { term } = JSON.parse(options.body);
+        found = found.filter(t => t.description?.includes(term) || t.title.includes(term));
+      }
       if (done) {
         found.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id));
         if (params.has("or")) {
@@ -91,11 +119,36 @@ function database(rows, cap = 1000) {
       }
       const page = found.slice(0, Math.min(cap, Number(params.get("limit"))))
         .map((t) => Object.fromEntries(params.get("select").split(",").map((key) => [key, t[key]])));
+      if (!done) afterActive();
       return Response.json(page, { headers: { "Content-Range": `${page.length ? `0-${page.length - 1}` : "*"}/${found.length}` } });
     } },
   });
-  return { ...account(), calls, from: client.from.bind(client) };
+  return { ...account(), calls, from: client.from.bind(client),
+    rpc(name, args, options) {
+      const revision = String(rows.reduce((n, r) => n + r.version, 0));
+      if (name === "planner_revision") return { data: revision };
+      if (name === "planner_day") return { data: { revision, day: args.target, focus: { ids: [], version: 0 }, finished: [] } };
+      if (name === "search_completed") return client.rpc(name, args, options);
+      return account().rpc(name);
+    },
+  };
 }
+
+test("REL-001: reopen between active and completed reads returns one row or retryable failure", async () => {
+  const task = row(true, 1);
+  const db = database([task], 1000, () => {
+    task.done = false;
+    task.version++;
+  });
+  try {
+    const { active, completed } = await readTasks(db);
+    assert.equal([...active, ...completed].filter(t => t.id === task.id).length, 1);
+  } catch (error) {
+    if (!error.status) throw error;
+    assert.equal(error.status, 503);
+  }
+  assert.equal(task.done, false);
+});
 
 test("an old unfinished task survives 1000 newer completed tasks in Today and Inbox", async () => {
   const old = row(false, 0);
@@ -141,6 +194,28 @@ test("malformed cursors and truncated pages fail explicitly", async () => {
   assert.equal(db.calls.length, 0);
   await assert.rejects(readTasks(db), { status: 500 });
 });
+
+test("private query validates parameters and searches completed metadata before pagination", async () => {
+  const term = "%_(), or(id.eq.invalid)";
+  const older = { ...row(true, 1), updated_at: "2025-12-10T00:00:00+00:00", description: term, priority: "urgent" };
+  const db = database([older, ...Array.from({ length: 80 }, (_, i) => row(true, i))]);
+  const post = (filters, before) => taskResponse(new Request(endpoint, { method: "POST",
+    body: JSON.stringify({ query: { day: "2027-01-01", filters: { ...clearFilters, ...filters } }, before }),
+  }), db, email);
+  for (const bad of [{ term: "x".repeat(121) }, { status: "unknown" }, { plan: "bad" }, { schedule: "now" }, { other: true }])
+    assert.equal((await post(bad)).status, 400);
+  assert.equal((await post({}, { updated_at: "bad" })).status, 400);
+  assert.equal(db.calls.length, 0);
+  const result = await (await post({ term })).json();
+  assert.deepEqual(result.completed.map(t => t.id), [older.id]);
+  assert.equal(result.completed[0].priority, "urgent");
+  assert.equal(result.next, null);
+  assert.equal(result.daily.day, "2027-01-01");
+  const page = await (await post({ term: "Task" })).json();
+  assert.ok(page.next);
+  const more = await (await post({ term: "Task" }, page.next)).json();
+  assert.equal(new Set([...page.completed, ...more.completed].map(t => t.id)).size, 60);
+});
 test("save sends the original ID, version and receipt, returning a fresh snapshot or conflict", async () => {
   const { updated_at, ...item } = row(false, 1);
   const stored = { ...item, version: item.version + 1 };
@@ -152,6 +227,7 @@ test("save sends the original ID, version and receipt, returning a fresh snapsho
   const writes = [];
   db.rpc = async (name, params) => {
     if (name === "life_owner") return owner;
+    if (name === "planner_revision") return { data: "1" };
     assert.equal(name, "save_task");
     writes.push(params);
     return { data: true, error: null };

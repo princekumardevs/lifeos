@@ -1,9 +1,9 @@
 import { client, origin, ready, redirectTo } from "../../lib/server";
-import { privateHeaders } from "../../lib/access";
+import { privateHeaders, sameOrigin } from "../../lib/access";
 
 export async function POST(req: Request) {
   if (!ready) return new Response(null, { status: 503, headers: privateHeaders });
-  if (req.headers.get("origin") !== origin)
+  if (!sameOrigin(req, origin))
     return new Response(null, { status: 403, headers: privateHeaders });
   try {
     const db = await client();

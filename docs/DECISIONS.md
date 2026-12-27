@@ -35,6 +35,12 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 | ADR-014 · Adopted | Deadlines, progress and money require reproducible results. | Keep deterministic rules in application code or SQL with tests. | Model-calculated totals; ad hoc view-specific formulas. | Explainable results, stable replay and testable boundaries. | Explicit rules need careful versioning and edge cases. | A calculation's domain definition changes; retain deterministic verification. |
 | ADR-015 · Direction | Assistance may save time but adds privacy, cost and accuracy risks. | Keep AI optional, grounded in permitted sources and subject to human confirmation. | AI-first execution; provider-owned personal memory. | Core use survives outages, limited budgets and refusal of consent. | Some review and manual entry remain. | Evidence demonstrates useful, affordable and safe assistance for a specific action. Preserve manual paths. |
 
+## Phase 2 decisions · Adopted locally
+
+- **ADR-020 — Read consistency (REL-001).** Bracket the existing paged reads with a transactional per-owner revision. A single SQL JSON aggregate would centralize paging and response limits in a new contract. Reordering the reads or comparing counts misses some interleavings. The revision retains current keysets and detects even offsetting changes at the cost of an extra round trip after reading and an update to one owner row per mutation. Revisit if contention or latency becomes measurable.
+- **ADR-021 — Focus and activity.** One versioned UUID array per owner and day bounds focus at three. Only the checked RPC can edit it. The array relies on task IDs remaining stable; revisit referential integrity before adding deletion. Store task transitions separately from retry receipts. Reviews combine completion evidence with current titles and outstanding work. Reconstructing full historical task snapshots would require additional evidence.
+- **ADR-022 — Search.** Keep active filtering in the browser and pass completed-search parameters to an invoker SQL function before keyset paging. Literal substring matching requires no search service. Measure scans with growing history before considering a text index. The read query travels in a same-origin POST to avoid putting text in request URLs.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

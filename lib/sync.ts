@@ -1,29 +1,28 @@
 import { RequestFailure } from "./access.ts";
-import { historyPage, snapshot, type Change, type Cursor, type Snapshot, type Task } from "./tasks.ts";
+import { historyPage, ist, snapshot, type Change, type Cursor, type Query, type Snapshot } from "./tasks.ts";
 
 export type SyncState = {
   phase: "loading" | "ready" | "empty" | "refreshing" | "failed" | "stale" | "signedOut" | "forbidden";
   save: "idle" | "saving" | "failed" | "conflict";
   data: Snapshot | null;
+  query?: Query;
   syncedAt: number | null;
   error: string;
   saveError: string;
 };
 
 export const initialState: SyncState = {
-  phase: "loading", save: "idle", data: null, syncedAt: null, error: "", saveError: "",
+  phase: "loading", save: "idle", data: null, query: undefined, syncedAt: null, error: "", saveError: "",
 };
 
-type Transport = (signal: AbortSignal, change?: Change, before?: Cursor) => Promise<unknown>;
+type Transport = (signal: AbortSignal, change: Change | undefined, before: Cursor | undefined, query: Query) => Promise<unknown>;
 
-export const cloudData: Transport = async (signal, change, before) => {
-  const url = "/api/tasks" + (before ? "?" + new URLSearchParams(before) : "");
-  const response = await fetch(url, {
+export const cloudData: Transport = async (signal, change, before, query) => {
+  // Keep private search terms out of URLs, browser history and access logs.
+  const response = await fetch("/api/tasks", {
     signal, cache: "no-store",
-    ...(change && {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(change),
-    }),
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...change, query, before }),
   });
   if (!response.ok)
     throw new RequestFailure(response.status, response.headers.get("X-LifeOS-Error") === "origin");
@@ -50,6 +49,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
   let pending: Change | undefined;
   let lastFocus = -Infinity;
   let disposed = false;
+  let options: Partial<Query> = {};
 
   function update(patch: Partial<SyncState>) {
     state = { ...state, ...patch };
@@ -67,30 +67,35 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
       phase: state.data ? "refreshing" : "loading", error: "",
       ...(change && { save: "saving", saveError: "" }),
     });
+    const started = ist();
+    const query: Query = { day: started, ...options };
     try {
-      const result = await request(controller.signal, change, before);
+      const result = await request(controller.signal, change, before, query);
       if (active !== controller) return false;
       const data = before && state.data
         ? appendHistory(state.data, result) : snapshot.parse(result);
+      if (!before && (data.daily?.day !== query.day || (query.activity && data.history?.id !== query.activity)))
+        throw new RequestFailure(503);
       if (change) pending = undefined;
       update({
         phase: data.active.length || data.completed.length ? "ready" : "empty",
-        data, syncedAt: before ? state.syncedAt : Date.now(),
+        data, query, syncedAt: before ? state.syncedAt : Date.now(),
         ...(change && { save: "idle" }),
       });
       return true;
     } catch (e) {
       if (active !== controller) return false;
       const status = e instanceof RequestFailure ? e.status : 0;
-      const originMismatch = change && e instanceof RequestFailure && e.originMismatch;
+      const originMismatch = e instanceof RequestFailure && e.originMismatch;
       if (status === 401 || (status === 403 && !originMismatch)) {
         pending = undefined;
+        options = {};
         update({ ...initialState, phase: status === 401 ? "signedOut" : "forbidden" });
       } else if (change) {
         const conflict = status === 409;
         update({
           phase: "stale", save: conflict ? "conflict" : "failed",
-          saveError: conflict
+          saveError: conflict && "task_id" in change.item ? "Focus has changed. Review today's selections and try again." : conflict
             ? "Another edit was saved. Review the latest task before reapplying your changes."
             : originMismatch
               ? "Save blocked. Check that you are using the configured LifeOS address."
@@ -105,12 +110,24 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
       }
       return false;
     } finally {
-      if (active === controller) active = undefined;
+      if (active === controller) {
+        active = undefined;
+        if (state.data && started !== ist() && !options.day) void run();
+      }
     }
   }
 
   return {
     refresh: () => run(),
+    select(next: Partial<Query>) {
+      if (state.save === "saving") return;
+      options = next;
+      return run();
+    },
+    history(id?: string) {
+      options = { ...options, activity: id };
+      if (id) return run();
+    },
     // A history-only read cannot establish freshness of the active list.
     more: () => state.data?.next && state.phase === "ready" && !active
       ? run(undefined, state.data.next) : undefined,
@@ -120,7 +137,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
       lastFocus = now;
       return run();
     },
-    save(item: Task) {
+    save(item: Change["item"]) {
       if (!state.data || disposed || state.save === "saving") return Promise.resolve(false);
       if (!pending || JSON.stringify(pending.item) !== JSON.stringify(item))
         pending = { request: crypto.randomUUID(), item };

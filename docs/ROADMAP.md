@@ -33,7 +33,7 @@ This roadmap sequences outcomes. [Requirements](PRD.md) describe scope, the [bac
 - **Objective and scope:** protect task visibility and writes. Page active and completed reads, coordinate requests, distinguish auth failures, handle conflicts, loading and stale results, improve IST handling, add regression coverage and CI.
 - **Dependencies and boundary:** original task schema and versioned save function. No new SQL, continuous sync, offline cloud queue or reminders.
 - **Acceptance and verification:** large synthetic collections, retries, stale edits, wrong identities and rollover cases have automated coverage. `c14da03` and the [historical test baseline](TESTING.md#evidence-levels) document implementation and prior verification.
-- **Risk and exit:** implementation and automated checks complete. Separate-read races, unbounded active responses and real hosted behavior remain open.
+- **Risk and exit:** implementation and automated checks complete. Phase 2 addresses REL-001 locally. Unbounded active responses and real hosted behavior remain open.
 
 #### Outstanding hosted and device verification
 
@@ -62,14 +62,18 @@ Keep these separate from Phase 0.2's automated results. Follow [hosted acceptanc
 - **Acceptance and verification:** [local results](TESTING.md#phase-1-local-verification) include all seven widths, capture, editing, completion, reopen, retry, keyboard, contrast, accessibility scans, performance samples and passing planner regressions.
 - **Risk and exit:** implementation and local checks complete. Physical Android, TalkBack, hosted sessions and cross-device behavior remain open under REL-003, REL-004, REL-006 and REL-010. No deployment is implied.
 
-### Phase 2 — Dashboard and Today · Planned
+### Phase 2 — Dashboard and Today · Completed
+
+**Local delivery:** DAY-001 and DAY-002 cover task attention, three daily selections, title-first capture, completion progress and dated review. [Local verification](TESTING.md#phase-2-local-verification) includes overlap, stale and empty states, focus, history and rollover. Deployment, timing real daily use and the hosted/device checks above remain outstanding.
 
 - **Objective and scope:** show urgent work, top three priorities, quick capture and the next useful action. Start with task data and a simple review.
 - **Dependencies and boundary:** Phase 1, reliable task reads and date rules. Add other summaries only when their sources exist. No invented metrics or placeholder widgets.
 - **Acceptance and verification:** answer the four Today questions in [module 1](PRD.md#1-command-center-and-today). Check empty, stale, overlapping missed/overdue and midnight cases. Time real capture and daily upkeep.
 - **Risk and exit:** clutter and false empty states erode trust. Exit when the owner can plan and finish a day without duplicate entry.
 
-### Phase 3 — Advanced tasks and calendar · Planned
+### Phase 3 — Advanced tasks and calendar · In progress
+
+**Local foundations:** TSK-001 history, TSK-002 metadata and search, and CAL-001 Monday-based task agenda with direct scheduling. Tags, recurrence, exceptions, structured work, calendar blocks, conflict warnings, monthly planning and external calendar work remain open.
 
 - **Objective and scope:** add task history, search, organization, recurrence exceptions and accessible daily, weekly and monthly planning. Sequence external calendar projection separately.
 - **Dependencies and boundary:** stable task IDs, time semantics, forward migrations and initial shell. Keep deadlines independent of plans. External writes require consent.

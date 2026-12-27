@@ -14,18 +14,20 @@ Use Node 24 for parity with CI. Run `npm ci` in a fresh development checkout. Co
 | `npm test` | `node --test tests/*.test.mjs`: domain, sync, simulated service and in-memory SQL tests. |
 | `npm run build` | `next build`; validates the production bundle. |
 | `npm run start` | `next start` for an existing build. Missing settings show setup incomplete. |
-| `npm run e2e` | `playwright test` using the isolated development preview. |
+| `npm run e2e` | Build first. `playwright test` uses isolated preview and production-mode loopback servers. |
 
 Use synthetic accounts, IDs and content only. Never use personal production records in automated tests, snapshots, screenshots or fixtures. Keep production credentials out of CI and local tests. Stop other dev servers for this checkout before browser tests. Install the browser once with `npx playwright install chromium` if needed; `CHROMIUM_PATH` optionally selects a compatible executable.
 
 The [Playwright configuration](../playwright.config.ts) launches a fresh server on `http://127.0.0.1:3127`, sets loopback origins, overrides the owner and publishable key to empty, points Supabase to a non-service loopback port and disables server reuse. Each [browser test](../tests/preview.spec.ts) checks the task API returns 503 with no-store and blocks browser requests outside that origin. Keep these safeguards. The default viewport is **390 × 844 Chromium**.
+
+[Access tests](../tests/access.spec.ts) use a second loopback server at port 3128 running `next start` with a synthetic owner, dummy key, root-slash origin and loopback-only provider. The session-loss test intercepts the task transport. Never follow the OAuth redirect in these checks. Run build, typecheck and browser tests sequentially because Next regenerates `.next` type declarations.
 
 ## Evidence levels
 
 | Environment | Existing evidence and appropriate use |
 | --- | --- |
 | Local unit and browser | [Task tests](../tests/tasks.test.mjs) cover validation, views, sorting and IST. [Sync tests](../tests/sync.test.mjs) use controllable requests, including ones that ignore cancellation. Browser tests exercise actual UI and IndexedDB in a mobile-sized window. |
-| Simulated integration and database | [API tests](../tests/api.test.mjs) use synthetic identity responses and the installed Supabase query builder with in-memory fetch. Task tests execute the original migration inside PGlite with test roles, `auth.users` and a stub `auth.uid()`. These cover SQL enforcement without hosted Auth, a real gateway or separate database connections. |
+| Simulated integration and database | [API tests](../tests/api.test.mjs) use synthetic identity responses and the installed Supabase query builder with in-memory fetch. Task tests execute both migrations inside PGlite with test roles, `auth.users` and a stub `auth.uid()`. These cover SQL enforcement without hosted Auth, a real gateway or separate database connections. |
 | Hosted staging | Use a separate project, synthetic data, exact test redirects and deployed HTTPS configuration. Exercise real provider, session cookies, transport, concurrent clients, quotas and migration behavior when authorized. No dedicated environment is assumed. |
 | Actual production | Only approved, minimal manual checks on the exact production origin. Record sanitized outcomes separately. Never run the automated suite against production or change its owner registration for a test. |
 
@@ -41,6 +43,18 @@ Additional one-off checks, separate from CI:
 - Axe-core 4.14.1 reported no violations for the WCAG A/AA rules scanned after corrections. At 390 and 1440px, checks covered Today in both themes, editor, Inbox, All tasks, loading, initial error, signed out, forbidden and setup; desktop also covered collapsed navigation. This is automated evidence only. Check TalkBack, device orientation, browser back and native keyboard behavior on hardware (REL-006, REL-010).
 - One unthrottled Web Vitals 6.2.3 sample per width for the production build over loopback, 11 synthetic active and 3 completed rows, mocked API, opening Today, switching views and typing in the editor. **390 × 844:** LCP 408ms, INP 24ms, CLS 0. **1440 × 900:** LCP 136ms, INP 24ms, CLS 0. These lab samples fall within the [targets](DESIGN_SYSTEM.md#acceptance-and-measurement). Real network, device and field percentiles remain unmeasured.
 
+### Phase 2 local verification
+
+Windows, Node 26.15.1 and Chromium. Baseline: lint, typecheck, production build, 23 Node and 9 browser cases passed. Before fixing REL-001 the new isolated reopen test failed with zero rows. It now exercises a retryable failure while large active sets and precise history cursors remain covered.
+
+Final local run: lint, standalone typecheck and production build passed, **32 Node tests and 15 Playwright tests passed**. Reviewed 36 synthetic captures across both themes, fixed wrapping on the Filters button and checked the revised editor layout. Two browser tabs competed for the third focus selection: one conflict, three selections on both clients after refresh. No hosted sign-in, production isolation, backup recovery, physical-device timing or screen-reader result is implied.
+
+The SQL suite applies both migrations to empty and populated synthetic databases. It checks old receipt replay, untouched versions and timestamps, nullable metadata, owner isolation, competing versions, three focus slots, search and rollback after a forced activity failure. PGlite serializes operations on one connection. Verify real simultaneous transactions, gateway limits and effective permissions separately in staging.
+
+One-off PGlite `EXPLAIN ANALYZE` with 3,000 synthetic completed tasks under the authenticated owner role: a day-range lookup used `completions_by_day`, per-task lookup used `activity_by_task`, and completed search used a function scan with outer sort. Measure actual latency and response size in staging (REL-008).
+
+Set `LIFEOS_SCREENSHOTS` to an absolute directory outside the repository before `npm run e2e` to save nine synthetic screens at 360, 390, 768 and 1440 CSS px. The reflow test checks horizontal overflow, filter wrapping and mobile row/navigation targets. Inspect readability, modal scrolling, timing and touch on hardware as well.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.
@@ -53,7 +67,7 @@ Additional one-off checks, separate from CI:
 | --- | --- | --- |
 | More than 1,000 tasks | API fixtures: one active among 1,000 completed; 2,001 active with caps 1,000 and 87. | Compare complete ID sets and measure bytes/latency in staging as data grows. |
 | Completed history | Microsecond ties, lower caps, malformed cursors, truncation failure, older-page append and deduplication. | Change a completed record during paging; refresh and reconcile latest order. |
-| Concurrent edits | PGlite same-version competition and preview two-tab conflict preserve winner. | Repeat across two hosted devices. Add a failing test first for reopen between active and completed reads (REL-001). |
+| Concurrent edits | PGlite same-version competition, preview two-tab conflict and the REL-001 reopen interleaving. | Repeat across two hosted devices. |
 | Duplicate mutations | SQL identical replay, mismatched payload and stale versions; sync reuses IDs only for unchanged retries. | Simulate server commit then lost response; verify one mutation after retry. |
 | Out-of-order responses | New reads and saves supersede late data and stale auth failures. Focus bursts and disposal are exercised. | Test backgrounding a phone during a slow save. |
 | Expired session or invalid identity | Mocked missing, expired, banned, unconfirmed, wrong provider/email/UUID and lost access. | Verify actual cookie renewal, expiry, sign-out and recovery on HTTPS. |
@@ -63,7 +77,7 @@ Additional one-off checks, separate from CI:
 | Partial refresh failure | Malformed or failed sync retains prior results and sync time; truncated pages fail explicitly. | Fail only history or a later active page mid-read. Verify no partial replacement or false freshness. |
 | Midnight IST, year end, date-only deadlines and missed plans | Fixed-clock unit and browser cases cross 31 December into 1 January. Timed deadline equality and date-only rollover differ. | Exercise resume in another device timezone, leap days and long suspension. |
 | Unsaved drafts | Failed preview save retains all fields; conflict keeps the draft; sync treats origin mismatch separately. | Test real expiry during editing. Current access loss or reload clears drafts; define safe behavior in REL-009. |
-| Browser storage upgrades | v1 preview records survive v2 upgrade and completed pages load. | Block upgrade from another tab; close it and verify retry without loss. |
+| Browser storage upgrades | v1 preview records survive v3 upgrade and completed pages load. | Block upgrade from another tab; close it and verify retry without loss. |
 | Cross-device synchronization | Local tabs share IndexedDB; controlled sync tests exercise refresh ordering. | Android ↔ Windows: create, edit, complete, reopen, refresh on focus and manually. Check no silent overwrites. |
 | Responsive layouts and accessibility | [Local verification](#phase-1-local-verification) and focused browser assertions for role, label, pressed state, focus, reduced motion settings and viewport changes. | Repeat against [design](DESIGN_SYSTEM.md) on physical Android with TalkBack and Windows with keyboard and zoom. |
 | Network interruption | Rejected transport, service failures and failed local storage operations. | Interrupt hosted reads and writes in staging. Confirm stale indication, safe retry and no offline success claim. |
@@ -75,7 +89,7 @@ Additional one-off checks, separate from CI:
 | Documentation only | Inspect sources, paths, anchors, Markdown, status vocabulary, dates, placeholders and secrets. Compare managed instructions with Git. Review `git diff --check`, `git diff` and `git status --short --untracked-files=all`; inspect new files separately. Skip application builds and suites. |
 | UI only | Typecheck, lint, relevant browser flows, narrow and wide layouts, keyboard/focus, long text, loading, empty, stale and failure states. Measure affected performance targets. |
 | Business logic | Add the regression, exercise boundary inputs and failures, run `npm test`, typecheck and lint. Include browser coverage for user-visible changes. |
-| Database migration | Review forward SQL and recovery plan. Apply the full chain to empty and populated synthetic targets. Extend the current one-migration harness as needed. Verify counts, constraints, permissions, RLS, concurrent writes, replay and query plans. Rehearse hosted staging before authorized rollout. |
+| Database migration | Review forward SQL and recovery plan. Apply the full chain to empty and populated synthetic targets. Verify counts, constraints, permissions, RLS, concurrent writes, replay and query plans. Rehearse hosted staging before authorized rollout. |
 | Authentication | Test owner, non-owner, anonymous, wrong origin, missing permissions, expiry, provider failure and recovery. Verify redirects, cookie flags, private headers, sign-out and absence of sensitive logs in staging. |
 | Production release | Review scoped diff, applicable CI results, migration compatibility, backup and rollback options. Confirm intended origin and configuration privately. Obtain release authorization; run the checks below and record gaps. |
 

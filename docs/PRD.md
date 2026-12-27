@@ -6,7 +6,7 @@ LifeOS is a private personal operating system for one owner. The first major mil
 
 The owner moves between an Android smartphone for quick actions and a Windows laptop for planning, study and development. Current interests include engineering education, placements, software projects, training and personal finance. These inform requirements; they are not records to create. Defaults are Asia/Kolkata, INR and a Monday week start. The planner currently uses IST; currency and week preferences belong to future features.
 
-**Current release:** the [deployed application](../README.md) implements a private task planner with Google sign-in and owner-only cloud access. It has Today, Inbox and All task views. Development also supports a separate local preview. Each module's **Status** line describes actual availability; its requirements and acceptance criteria describe the target.
+**Release boundary:** the [deployed application](../README.md) is a private task planner with Google sign-in and owner-only cloud access. Phase 2 and the following Phase 3 foundations are implemented locally, pending authorized migration and deployment. Development also supports an isolated preview. Module status describes repository scope.
 
 ## Problems and outcomes
 
@@ -57,7 +57,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 1. Command Center and Today
 
-**P0 · Status:** the landing view shows the current IST date, today's tasks, missed plans, due/overdue work, recent matching completions, add and refresh. A cross-module dashboard is planned.
+**P0 · Status:** Today groups due and overdue deadlines, daily focus, scheduled work, missed plans and actual completions. The owner can choose up to three tasks per IST date, capture work and open a daily review. Cross-module summaries remain planned.
 
 **Purpose and workflow.** Answer “What requires my attention?”, “What should I do next?”, “What is happening today?” and “What am I neglecting?” Open a compact daily overview, identify urgent items and important deadlines, select up to three priorities, then act or capture something quickly.
 
@@ -69,7 +69,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 2. Universal Inbox
 
-**P1 · Status:** Inbox is a filter for tasks without a plan date. General capture and conversion are planned.
+**P1 · Status:** Inbox supports title-only capture, organizing, searching and scheduling tasks without a plan date, including deadline-only commitments. General capture and conversion are planned.
 
 **Purpose and workflow.** Avoid losing an idea while deciding where it belongs. Capture title or text from a reachable mobile input or keyboard shortcut, then categorize, convert, search or archive later.
 
@@ -81,7 +81,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 3. Task Management
 
-**P0 · Status:** create, edit, complete and reopen UUID-identified tasks. Today, Inbox and All support active work and recent completions; All pages through older completed items. The current completion timestamp clears on reopen. No durable activity history exists.
+**P0 · Status:** tasks support description, priority and free-text category, fast rescheduling, completion and reopening. Inbox and All tasks filter active work and search paged completions. Task history preserves recorded completions, reopenings and plan changes. Reopening clears the current completion timestamp only.
 
 **Purpose and workflow.** Keep commitments visible even when plans change. Capture a title, optionally set plan and deadline independently, schedule preparation, complete in one tap or reopen and review.
 
@@ -93,7 +93,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 4. Calendar and Planning
 
-**P1 · Status:** tasks have optional dates and times. Planners, events and Calendar integration are planned.
+**P1 · Status:** Upcoming provides a Monday-first weekly task agenda with plans and independent deadlines. Time blocks, month views, events and Calendar integration are planned.
 
 **Purpose and workflow.** Turn intended work into a feasible schedule. Plan tomorrow or a Monday-based week, place tasks into time blocks, resolve conflicts and inspect daily, weekly or monthly views.
 
@@ -217,7 +217,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 14. Analytics and Reviews
 
-**P2 · Status:** planned. Current completed-task pages are a view of stored rows only.
+**P2 · Status:** daily task review shows recorded completions alongside currently outstanding work. Historical plan snapshots and broader period analytics remain planned.
 
 **Purpose and workflow.** Turn historical evidence into decisions. Review daily, weekly, monthly, quarterly and annual periods, inspect a trend, open its sources and record the next adjustment.
 

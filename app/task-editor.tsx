@@ -1,28 +1,32 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { CalendarDays, Flag, LoaderCircle } from "lucide-react";
-import { task, type Task } from "../lib/tasks";
+import { CalendarDays, Flag, History, LoaderCircle } from "lucide-react";
+import { categories, priorities, task, zone, type Activity, type Task } from "../lib/tasks";
 import type { SyncState } from "../lib/sync";
 
 const fields = {
   title: "Task", planned: "Plan date", time: "Plan time",
   cutoff: "Deadline date", deadline: "Deadline time",
+  category: "Category", priority: "Priority", description: "Description",
 };
 type Field = keyof typeof fields;
 
-export function TaskEditor({ item, state, save, cancel }: {
+export function TaskEditor({ item, state, save, cancel, loadHistory }: {
   item: Task;
   state: SyncState;
   save: (value: Task) => Promise<void>;
   cancel: () => void;
+  loadHistory: (id?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<{ field: Field; message: string } | null>(null);
   const [discard, setDiscard] = useState(false);
+  const [history, setHistory] = useState(false);
   const saving = state.save === "saving";
   const conflict = state.save === "conflict";
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    element.querySelector("input")?.focus();
     return () => {
       element.close();
       // Rescheduling may have moved the invoking row out of this view.
@@ -30,17 +34,25 @@ export function TaskEditor({ item, state, save, cancel }: {
     };
   }, []);
   useLayoutEffect(() => {
-    if (discard) dialog.current?.querySelector("button")?.focus();
+    if (discard) dialog.current?.querySelector<HTMLButtonElement>("footer button")?.focus();
   }, [discard]);
 
   function requestCancel() {
     if (saving) return;
     if (discard) return setDiscard(false);
-    const dirty = Array.from(dialog.current!.querySelectorAll("input")).some(
-      (input) => input.value !== input.defaultValue || input.validity.badInput,
+    if (history) return showHistory(false);
+    const dirty = Array.from(dialog.current!.querySelectorAll("input,textarea,select")).some(
+      (input) => input instanceof HTMLSelectElement ? input.value !== (item.priority ?? "none") :
+      (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) &&
+      (input.value !== input.defaultValue || input.validity.badInput),
     );
     if (dirty) setDiscard(true);
     else cancel();
+  }
+  function showHistory(visible: boolean) {
+    setHistory(visible);
+    loadHistory(visible ? item.id : undefined);
+    dialog.current?.querySelector(".editor-body")?.scrollTo(0, 0);
   }
   function input(key: Field, type: "text" | "date" | "time") {
     const invalid = error?.field === key;
@@ -50,7 +62,8 @@ export function TaskEditor({ item, state, save, cancel }: {
           {key === "planned" && <CalendarDays />}{key === "cutoff" && <Flag />}{fields[key]}
         </label>
         <input id={key} type={type} name={key} defaultValue={item[key] || ""}
-          required={key === "title"} maxLength={key === "title" ? 120 : undefined}
+          required={key === "title"} maxLength={key === "title" ? 120 : key === "category" ? 40 : undefined}
+          list={key === "category" ? "categories" : undefined}
           placeholder={key === "title" ? "What needs to be done?" : undefined}
           aria-invalid={invalid} aria-describedby={invalid ? "validation" : undefined} />
         {invalid && <span role="alert" id="validation">{error.message}</span>}
@@ -64,12 +77,14 @@ export function TaskEditor({ item, state, save, cancel }: {
     }}>
       <form className="editor" noValidate onSubmit={(e) => {
         e.preventDefault();
-        if (saving || discard || conflict) return;
+        if (saving || discard || conflict || history) return;
         const form = new FormData(e.currentTarget);
         const field = (key: Field) => String(form.get(key) || "").trim() || null;
+        const planned = field("planned");
         const result = task.safeParse({
-          ...item, title: field("title"), planned: field("planned"), time: field("time"),
+          ...item, title: field("title"), planned, time: item.planned && !planned ? null : field("time"),
           cutoff: field("cutoff"), deadline: field("deadline"),
+          category: field("category"), description: field("description"), priority: field("priority"),
         });
         // Native inputs serialize incomplete date/time segments as an empty value.
         const incomplete = e.currentTarget.querySelector<HTMLInputElement>("input:invalid");
@@ -84,20 +99,35 @@ export function TaskEditor({ item, state, save, cancel }: {
         setError(null);
         void save(result.data);
       }}>
-        <h2 id="editor-title">{item.version ? "Edit task" : "Add task"}</h2>
+        <div className="editor-head">
+          <h2 id="editor-title">{history ? "Task history" : item.version ? "Edit task" : "Add task"}</h2>
+          {item.version > 0 && <button type="button" disabled={saving || discard}
+            onClick={() => showHistory(!history)}><History />{history ? "Back to edit" : "Task history"}</button>}
+        </div>
         <div className="editor-body">
-          <fieldset disabled={saving || discard} onInput={() => setError(null)}>
+          {history && <TaskHistory item={item} state={state} retry={() => loadHistory(item.id)} />}
+          <fieldset hidden={history} disabled={saving || discard || history} onInput={() => setError(null)}>
             {input("title", "text")}
             <div className="fields">
               {input("planned", "date")}
               {input("time", "time")}
               {input("cutoff", "date")}
               {input("deadline", "time")}
+              <div>
+                <label htmlFor="priority">Priority</label>
+                <select id="priority" name="priority" defaultValue={item.priority ?? "none"}>
+                  {priorities.map(p => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
+                </select>
+              </div>
+              {input("category", "text")}
+              <datalist id="categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
             </div>
+            <label htmlFor="description">Description</label>
+            <textarea id="description" name="description" rows={2} maxLength={2000} defaultValue={item.description ?? ""} />
             <p>Optional dates and times in IST. No deadline alerts.</p>
           </fieldset>
         </div>
-        <footer>
+        <footer hidden={history}>
           {discard ? <>
             <p role="alert">Discard unsaved changes?</p>
             <div className="actions">
@@ -121,4 +151,28 @@ export function TaskEditor({ item, state, save, cancel }: {
       </form>
     </dialog>
   );
+}
+
+function planLabel(day: string | null, time: string | null) {
+  return day ? [day, time].filter(Boolean).join(" ") : "Inbox";
+}
+
+export function eventTime(at: string) {
+  return new Date(at).toLocaleString("en-IN", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }) + " IST";
+}
+
+function TaskHistory({ item, state, retry }: { item: Task; state: SyncState; retry: () => void }) {
+  const history = state.data?.history;
+  const events: Activity | undefined = history?.id === item.id ? history.events : undefined;
+  return <>
+    <strong>{item.title}</strong>
+    {state.error ? <div role="alert" className="notice">Unable to refresh history.<button type="button" onClick={retry}>Retry</button></div>
+      : state.phase === "refreshing" ? <p role="status">Loading history…</p>
+      : !events?.length && <p>No recorded activity yet.</p>}
+    <ol className="activity">{events?.map((event, i) => <li key={i}>
+      <strong>{event.kind === "completed" ? "Completed" : event.kind === "reopened" ? "Reopened" : "Rescheduled"}</strong>
+      {event.kind === "rescheduled" && <div>{planLabel(event.old_plan, event.old_time)} → {planLabel(event.new_plan, event.new_time)}</div>}
+      <p>{eventTime(event.occurred_at)}</p>
+    </li>)}</ol>
+  </>;
 }

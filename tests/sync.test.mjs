@@ -2,20 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createSync, initialState } from "../lib/sync.ts";
 import { RequestFailure } from "../lib/access.ts";
+import { ist } from "../lib/tasks.ts";
 
 const item = {
   id: crypto.randomUUID(), title: "Original", planned: null, time: null,
   cutoff: null, deadline: null, done: false, version: 1,
 };
 const edited = { ...item, title: "Edited", version: 2 };
-const data = (...active) => ({ active, completed: [], next: null });
+const daily = { day: ist(), focus: { ids: [], version: 0 }, finished: [] };
+const data = (...active) => ({ active, completed: [], next: null, daily });
 
 // Intentionally ignore abort signals: a late response must be safe even when
 // the underlying operation was impossible to cancel.
 function fixture() {
   const queue = [], updates = [initialState];
-  const sync = createSync((signal, change, before) => new Promise((resolve, reject) => {
-    queue.push({ signal, change, before, resolve, reject });
+  const sync = createSync((signal, change, before, query) => new Promise((resolve, reject) => {
+    queue.push({ signal, change, before, query, resolve, reject });
   }), (state) => updates.push(state));
   return { sync, queue, state: () => updates.at(-1), updates };
 }
@@ -108,6 +110,7 @@ test("access loss clears private data and retry identities, then authentication 
     await save;
     assert.equal(state().phase, status === 401 ? "signedOut" : "forbidden");
     assert.equal(state().data, null);
+    assert.equal(state().query, undefined);
     assert.equal(state().syncedAt, null);
     assert.equal(sync.retry(), undefined);
     const read = sync.refresh();
@@ -158,7 +161,7 @@ test("older history is appended once, preserving active tasks and sync time", as
   const done = { ...item, done: true, id: crypto.randomUUID() };
   const next = { id: done.id, updated_at: new Date().toISOString() };
   const read = sync.refresh();
-  queue.shift().resolve({ active: [item], completed: [done], next });
+  queue.shift().resolve({ active: [item], completed: [done], next, daily });
   await read;
   const at = state().syncedAt;
   const more = sync.more();
@@ -166,6 +169,23 @@ test("older history is appended once, preserving active tasks and sync time", as
   const older = { ...done, id: crypto.randomUUID() };
   queue.shift().resolve({ completed: [done, older], next: null });
   await more;
-  assert.deepEqual(state().data, { active: [item], completed: [done, older], next: null });
+  assert.deepEqual(state().data, { active: [item], completed: [done, older], next: null, daily });
   assert.equal(state().syncedAt, at);
+});
+test("a missing or wrong daily projection cannot replace a verified day", async () => {
+  const { sync, queue, state } = await loaded();
+  const day = "2025-04-03";
+  const read = sync.select({ day });
+  assert.equal(queue[0].query.day, day);
+  queue.shift().resolve({ ...data(), daily: { ...daily, day: "2025-04-02" } });
+  assert.equal(await read, false);
+  assert.equal(state().phase, "stale");
+  assert.deepEqual(state().data, data(item));
+  const retry = sync.refresh();
+  queue.shift().resolve({ ...data(), daily: undefined });
+  assert.equal(await retry, false);
+  const valid = sync.refresh();
+  queue.shift().resolve({ ...data(), daily: { ...daily, day } });
+  assert.ok(await valid);
+  assert.equal(state().data.daily.day, day);
 });

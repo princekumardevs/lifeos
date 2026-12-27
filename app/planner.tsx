@@ -2,13 +2,14 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   CalendarDays, CircleAlert, CircleCheck, CircleUserRound, Inbox, ListChecks, LoaderCircle,
-  LogOut, Monitor, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sun,
+  ChevronLeft, ChevronRight, LogOut, Monitor, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sun, Star,
 } from "lucide-react";
-import { activeFor, inView, ist, views, zone, type Task, type View } from "../lib/tasks";
+import { activeFor, clearFilters, dailyPlan, date, inView, ist, matches, monday, shift, views, zone, type Change, type Filters, type Task, type View } from "../lib/tasks";
 import type { SyncState } from "../lib/sync";
 import { AccessScreen, Brand, ThemeSwitch } from "./identity";
 import { TaskEditor } from "./task-editor";
 import { TaskList } from "./task-list";
+import { TaskFilters } from "./task-filters";
 import { usePlanner } from "./use-planner";
 
 export default function Planner({ local, notice }: { local: boolean; notice: string }) {
@@ -46,12 +47,13 @@ export default function Planner({ local, notice }: { local: boolean; notice: str
   return <Workspace local={local} clock={clock} state={state} controller={controller} data={state.data} />;
 }
 
-const names = { Today: "Today", Inbox: "Inbox", All: "All tasks" };
-const icons = { Today: Sun, Inbox, All: ListChecks };
+const names = { Today: "Today", Inbox: "Inbox", Upcoming: "Upcoming", All: "All tasks" };
+const icons = { Today: Sun, Inbox, Upcoming: CalendarDays, All: ListChecks };
 const empty = {
   Today: "Your day is clear. Add a task or review your inbox.",
   Inbox: "No unplanned tasks. Add a task without a plan date to keep it here.",
   All: "No active tasks. Add a task to get started.",
+  Upcoming: "No plans or deadlines this week. Use + beside a day to plan it.",
 };
 
 function SyncStatus({ state }: { state: SyncState }) {
@@ -77,27 +79,60 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
   const [view, setView] = useState<View>("Today");
   const [collapsed, setCollapsed] = useState(false);
   const [draft, edit] = useState<Task | null>(null);
+  const [weekStart, setWeekStart] = useState<string | null>(null);
+  const [review, setReview] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filters>();
   // A modal already makes the shell inert. Keep its invoker focusable on close.
   const saving = state.save === "saving" && !draft;
   const refreshing = state.phase === "refreshing";
   const today = ist(clock);
-  const rows = useMemo(() => activeFor(data.active, view, today), [data.active, view, today]);
-  const completed = useMemo(() => data.completed.filter((t) => inView(t, view, today)), [data.completed, view, today]);
+  const week = weekStart ?? monday(today);
+  const daily = data.daily?.day === (review ?? today) ? data.daily : undefined;
+  const plan = useMemo(() => daily && dailyPlan(data.active, daily), [data.active, daily]);
+  const filtered = filter && Object.entries(filter).some(([k, v]) => v && (view !== "Inbox" || k !== "plan"));
+  const current = state.query?.filters === filter;
+  const rows = useMemo(() => {
+    if (view === "Today") return [];
+    if (view === "Upcoming") return data.active.filter(t =>
+      [t.planned, t.cutoff].some(d => d && d >= week && d < shift(week, 7)));
+    return activeFor(data.active, view, today).filter(t => !filter || matches(t, filter, clock));
+  }, [data.active, view, today, filter, clock, week]);
+  const completed = current ? data.completed : [];
+  const count = view === "Today" ? plan?.open : rows.length;
   const counts = useMemo(() => ({
-    Today: data.active.filter((t) => inView(t, "Today", today)).length,
+    Today: review ? undefined : plan?.open,
     Inbox: data.active.filter((t) => inView(t, "Inbox", today)).length,
+    Upcoming: data.active.filter((t) => inView(t, "Upcoming", today)).length,
     All: data.active.length,
-  }), [data.active, today]);
+  }), [data.active, today, plan, review]);
 
   const open = useCallback((item: Task | null) => {
     controllerRef.current?.dismiss();
+    controllerRef.current?.history();
     edit(item);
   }, [controllerRef]);
-  const toggle = useCallback((item: Task) => {
-    void controllerRef.current?.save({ ...item, done: !item.done });
+  const save = useCallback((item: Change["item"]) => {
+    void controllerRef.current?.save(item);
   }, [controllerRef]);
+  function add(planned: string | null) {
+    open({ id: crypto.randomUUID(), title: "", done: false, planned, time: null,
+      cutoff: null, deadline: null, version: 0 });
+  }
+  function search(value?: Filters, target = view) {
+    const next: Filters | undefined = target === "Inbox" ? { ...(value ?? clearFilters), plan: "unplanned" } : value;
+    setFilter(next);
+    void controllerRef.current?.select({ filters: next });
+  }
+  function reviewDay(day: string | null) {
+    setReview(day);
+    void controllerRef.current?.select(day ? { day } : {});
+  }
   function select(next: View) {
+    if (view === next && !review) return;
     setView(next);
+    setReview(null);
+    setWeekStart(null);
+    if (review || filter || next === "Inbox") search(undefined, next);
     window.scrollTo(0, 0);
   }
   const refresh = () => void controllerRef.current?.refresh();
@@ -119,7 +154,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
           {views.map((key) => {
             const Icon = icons[key];
             return (
-              <button key={key} aria-pressed={key === view} title={names[key]}
+              <button key={key} aria-pressed={key === view} title={names[key]} disabled={saving}
                 onClick={() => select(key)}>
                 <Icon /><span>{names[key]}</span>
                 <span className="nav-count" aria-hidden="true">{counts[key]}</span>
@@ -152,20 +187,16 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
       <main id="tasks" tabIndex={-1}>
         <div className="page-head">
           <div>
-            <h1>{names[view]}</h1>
+            <h1>{review ? "Daily review" : names[view]}</h1>
             <p className="overview">
-              <span><CalendarDays />{clock.toLocaleDateString("en-IN", {
+              <span><CalendarDays />{view === "Upcoming" ? `${week} – ${shift(week, 6)} · IST` : review ? `${review} · IST` : clock.toLocaleDateString("en-IN", {
                 timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric",
               })}</span>
-              <span>{rows.length} open {rows.length === 1 ? "task" : "tasks"}</span>
+              {count !== undefined && <span>{count} open {count === 1 ? "task" : "tasks"}</span>}
             </p>
           </div>
           <button className="solid add-task" disabled={saving} aria-label="Add task"
-            onClick={() => open({
-              id: crypto.randomUUID(), title: "", done: false,
-              planned: view === "Today" ? today : null, time: null,
-              cutoff: null, deadline: null, version: 0,
-            })}>
+            onClick={() => add(view === "Today" ? today : view === "Upcoming" ? weekStart ?? today : null)}>
             <Plus /><span>Add task</span>
           </button>
         </div>
@@ -177,21 +208,55 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
           {state.save === "failed" && <button onClick={() => void controllerRef.current?.retry()}>Retry save</button>}
           <button onClick={() => controllerRef.current?.dismiss()}>Dismiss</button>
         </div>}
-        {!rows.length && (state.phase === "ready" || state.phase === "empty") && (
+        {view === "Today" && (review ? <>
+          <div className="toolbar">
+            <label>Review date<input type="date" max={today} value={review} disabled={saving} onChange={e => {
+              const day = e.target.value;
+              if (date.safeParse(day).success && day <= today) reviewDay(day);
+            }} /></label>
+            <button className="secondary" disabled={saving} onClick={() => reviewDay(null)}>Back to Today</button>
+          </div>
+          <p>Recorded completions and work still open now, using current plans and deadlines. Earlier records may be incomplete.</p>
+        </> : <div className="toolbar">
+          <div>
+            {daily && plan && <>
+              <div className="focus-summary"><Star />{daily.focus.ids.length} of 3 focus tasks</div>
+              {plan.total > 0 && <p>{plan.done} of {plan.total} done today · {plan.open} open</p>}
+            </>}
+            {!daily?.focus.ids.length && <p>Use a task’s ••• menu to choose focus.</p>}
+          </div>
+          <button className="secondary" disabled={saving} onClick={() => reviewDay(today)}>Daily review</button>
+        </div>)}
+        {view === "Upcoming" && <div className="toolbar week">
+          <button aria-label="Previous week" onClick={() => setWeekStart(shift(week, -7))}><ChevronLeft /></button>
+          <button onClick={() => setWeekStart(null)}>Current week</button>
+          <button onClick={() => {
+            const tomorrow = shift(today, 1);
+            setWeekStart(monday(tomorrow));
+            requestAnimationFrame(() => document.getElementById(`agenda-${tomorrow}`)?.focus());
+          }}>Tomorrow</button>
+          <button aria-label="Next week" onClick={() => setWeekStart(shift(week, 7))}><ChevronRight /></button>
+        </div>}
+        {(view === "Inbox" || view === "All") && <TaskFilters key={view} inbox={view === "Inbox"} disabled={saving} apply={search} />}
+        {count === 0 && (view === "Today" || !completed.length || view === "Upcoming")
+          && (state.phase === "ready" || state.phase === "empty") && (
           <div className="empty">
             {view === "Today" ? <CircleCheck /> : <EmptyIcon />}
-            <p>{empty[view]}</p>
+            <p>{review ? "No outstanding work for this date." :
+              filtered
+                ? "No matching tasks. Reset filters or try a different search." : empty[view]}</p>
           </div>
         )}
-        <TaskList view={view} clock={clock} rows={rows} completed={completed} saving={saving}
-          edit={open} toggle={toggle} />
-        {data.next && (view === "All"
-          ? <button className="secondary more" disabled={state.phase !== "ready"}
-              onClick={() => void controllerRef.current?.more()}>Load older completed tasks</button>
-          : <button className="more" onClick={() => select("All")}>See All tasks for older completions</button>)}
+        <TaskList view={view} clock={clock} rows={rows} completed={completed} saving={saving} add={add}
+          edit={open} save={save} week={week} daily={daily} plan={plan} review={!!review} />
+        {current && data.next && (view === "All" || view === "Inbox") &&
+          <button className="secondary more" disabled={state.phase !== "ready"}
+            onClick={() => void controllerRef.current?.more()}>Load older completed tasks</button>}
       </main>
       {draft && <TaskEditor key={draft.id} item={draft} state={state} cancel={() => open(null)}
+        loadHistory={id => void controllerRef.current?.history(id)}
         save={async (item) => {
+          controllerRef.current?.history();
           if (await controllerRef.current?.save(item)) edit(null);
         }} />}
     </div>

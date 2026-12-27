@@ -1,6 +1,6 @@
 # Design system · Obsidian
 
-**Selected by the owner for LifeOS.** The [stylesheet](../app/style.css) implements Obsidian for the planner and access states. The interaction specifications also cover future modules; only Today, Inbox and All tasks are live destinations in this implementation.
+**Selected by the owner for LifeOS.** The [stylesheet](../app/style.css) implements Obsidian for the planner and access states. The four destinations are Today, Inbox, Upcoming and All tasks. Daily review opens inside Today.
 
 ## Direction
 
@@ -14,7 +14,9 @@ Study interaction principles: Linear's keyboard efficiency, Vercel's hierarchy, 
 | Technical — geometric and dot-matrix inspired | Precise grid, tabular figures and limited dot patterns for progress | Do dates stay clear on small screens and without decorative marks? |
 | Minimal — spacious typography-focused | Type-led sections and generous but bounded spacing | Can the owner still see the next few actions above the keyboard? |
 
-**Obsidian** uses an angular LifeOS mark, monochrome line icons, flat lists, a high-contrast primary action and text for time-sensitive states. Today keeps the existing order: “Due by today” includes overdue work, followed by the remaining plans. A task can show both “Missed plan” and “Overdue” on one row. Counts describe open work or the displayed group; completed history is paginated. Avoid a completion percentage.
+**Obsidian** uses an angular LifeOS mark, monochrome line icons, flat lists, a high-contrast primary action and text for time-sensitive states. Today puts deadlines first, followed by selected focus, scheduled work, missed plans and completed work. A task can show “Missed plan”, “Overdue” and a focus star together. Priority is text, with added weight for high and urgent. Show completed and open counts together; omit progress when unavailable or empty.
+
+Use the row menu for focus and plan changes. Keep a distinct completion control and a title button for editing and history. Upcoming uses seven dated sections with individual add controls. A separate deadline in the same week can link to the task without repeating its checkbox. Search filters expand inline; show applied values and a reset action.
 
 ## Foundations
 

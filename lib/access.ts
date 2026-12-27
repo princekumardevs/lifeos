@@ -1,5 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+export function appOrigin(value?: string) {
+  // Reject path normalization, empty query/fragment delimiters and userinfo
+  // before URL can discard them. Only the root slash is optional.
+  if (!value || !/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value) || /:\/?$/.test(value)) return "";
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
+export function sameOrigin(req: Request, origin: string) {
+  return !!origin && req.headers.get("origin") === origin;
+}
+
 export const privateHeaders = {
   "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
   Expires: "0",

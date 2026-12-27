@@ -8,14 +8,17 @@ LifeOS is a private web app for one owner, designed for an Android phone and Win
 
 ## Using the planner
 
-- Add, edit, complete or reopen a task. **Today** includes today's plans, missed plans and unfinished work due today or earlier. New tasks there default to today. **Inbox** shows unplanned tasks. **All tasks** includes all active work and paged completed history.
+- **Local Phase 2 release, pending migration and deployment.** Add a title and save. Today defaults to today's plan; Inbox defaults to unplanned, including tasks with only a deadline. Optionally add a description, priority and a suggested or custom category. Use **All tasks** or **Inbox** to search titles and descriptions, apply filters and reset them.
+- **Today** shows each open task once: deadlines through today, then selected focus, timed and untimed plans, then missed plans. Use a row’s **…** menu to select up to three focus tasks each IST day, remove one or reschedule. Focus leaves dates and priority alone. Progress counts distinct tasks completed today and still done, divided by those tasks plus the open tasks shown here. No ratio appears without a denominator.
+- **Daily review** shows the latest recorded completion of each task on the selected date, including reopened tasks. It also shows work still open now using current dates and that day's selections. Open a title → **Task history** for individual transitions. Older history is limited to preserved completion timestamps.
+- **Upcoming** navigates Monday–Sunday weeks. Use **Tomorrow** or add beside any day. The row menu keeps plan time when moving to today, tomorrow, the next strictly later Monday or a chosen date. Returning to Inbox clears both plan fields. Deadlines remain separate.
 - The [Obsidian interface](docs/DESIGN_SYSTEM.md) opens in dark mode. Switch themes from the header or sidebar. Use **+** to add a task, select a title to edit, and use **Owner account → Sign out** in cloud mode.
 - Plan and deadline are separate. Missed plans retain their date. Deadlines sort first, with timed deadlines before date-only deadlines on the same date. A date-only deadline becomes overdue at the next India Standard Time (IST) midnight. The visible clock updates every 15 seconds and on resume. **Deadlines do not send alerts.**
-- Cloud reads fetch all active pages by ID, checking counts even on short pages. Completed pages contain up to 30 tasks, latest update first, then descending ID. Today and Inbox show matching recent completions. Use **All tasks → Load older completed tasks** for more. Saving or refreshing resets history to the first page.
+- Cloud reads fetch all active pages by ID, checking counts even on short pages. Completed pages in All tasks and Inbox contain up to 30 matches, latest update first, then descending ID. Use **Load older completed tasks** for more. A full refresh, search, history lookup or save resets paging.
 - Opening or returning to the tab triggers a refresh, with rapid events coalesced. Use **Refresh** for a new read. **Last sync** tracks the last successful full read or save. Retry a failed first load; a failed background read keeps prior results with a warning.
 - Retry an unconfirmed save with unchanged inputs while the editor remains open. On a version conflict, copy your edits, cancel, reopen the latest task and reconcile. Reloading or losing access clears drafts.
 
-There is no continuous sync or offline cloud write queue. Concurrent changes between reads can temporarily hide a task; refresh again. All active tasks must fit in one API response and client memory, so very large collections can hit hosting limits. Private receipts retain prior payloads indefinitely. See [open reliability work](docs/BACKLOG.md).
+There is no continuous sync or offline cloud write queue. A concurrent write during a full read can require retry. All active tasks must fit in one API response and client memory, so very large collections can hit hosting limits. Private receipts retain prior payloads indefinitely. See [open reliability work](docs/BACKLOG.md).
 
 ## Local development on Windows
 
@@ -43,16 +46,16 @@ npx playwright install chromium
 npm run e2e
 ```
 
-Install Chromium once if needed. Stop other Next development servers for this project before browser tests. Playwright starts an isolated preview at `http://127.0.0.1:3127`; `CHROMIUM_PATH` can select a compatible executable. Node tests use synthetic data, mocked transport and in-memory PGlite. See [testing and CI](docs/TESTING.md) for coverage and hosted checks.
+Install Chromium once if needed. Build first and stop other Next development servers before browser tests. Playwright uses isolated loopback ports 3127 (preview) and 3128 (built shell with synthetic settings); `CHROMIUM_PATH` can select a compatible executable. Node tests use synthetic data, mocked transport and in-memory PGlite. See [testing and CI](docs/TESTING.md) for coverage and hosted checks.
 
 ## Configure a new development cloud
 
-1. Create a separate [Supabase project](https://supabase.com/dashboard) in a suitable region. Check plan terms and store its database password in a password manager. Keep FitTrack separate. On a **fresh project only**, run the full [initial migration](supabase/migrations/202612220001_tasks.sql) once in SQL Editor. Confirm `public.tasks` and the private schema. Never reset a populated project this way. Phase 0.2 added no SQL.
+1. Create a separate [Supabase project](https://supabase.com/dashboard) in a suitable region. Check plan terms and store its database password in a password manager. Keep FitTrack separate. On a **fresh project only**, run the [initial migration](supabase/migrations/202612220001_tasks.sql) followed by [daily planning](supabase/migrations/202612270001_daily_planning.sql) once each in SQL Editor. For populated projects follow the [upgrade order](docs/DATABASE.md#phase-2-upgrade-order).
 2. In Command Prompt run `copy .env.example .env.local` only if no local file exists. Edit the local file privately. Use Supabase Connect or API settings for the URL and publishable key.
 
 | Server setting | Development value or source |
 | --- | --- |
-| `APP_ORIGIN` | `http://localhost:3000`, no trailing slash |
+| `APP_ORIGIN` | `http://localhost:3000` or `http://localhost:3000/`; HTTP(S) origin only, without credentials, paths, query or fragment |
 | `OWNER_EMAIL` | Exact verified Google email for this environment |
 | `SUPABASE_URL` | Development project's URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Same project's publishable key |
@@ -74,6 +77,8 @@ Keep the repository private. Check `git status --short` before sharing changes. 
 6. Sign in again, save a synthetic task and confirm its row in `public.tasks`. Verify it after refresh and in another browser. Verify non-owner denial in isolation. The application checks provider, confirmed email and owner UUID. Provider admission can still create other identity records. See [security](docs/SECURITY.md).
 
 ## Vercel deployment and recovery
+
+**Existing installation:** follow the [database upgrade order](docs/DATABASE.md#phase-2-upgrade-order) before deploying this application. Rehearse on synthetic staging, verify an independent backup and obtain authorization first.
 
 The production site already exists. For an authorized new setup, import the private repository at [Vercel](https://vercel.com/new), select Next.js, Node 24, repository root and default build. A first deploy without settings can establish a stable origin. Use a separately configured production Supabase project. Verify its schema and owner registration before use. Set Supabase Site URL to the production HTTPS origin and allow that origin's `/auth/callback` URL. Google still redirects to Supabase. Keep localhost on the development project.
 

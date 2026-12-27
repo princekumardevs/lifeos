@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { authorize, privateHeaders } from "./access";
-export const origin = process.env.APP_ORIGIN || "http://localhost:3000";
+import { appOrigin, authorize, privateHeaders } from "./access";
+export const origin = appOrigin(process.env.APP_ORIGIN);
 export const ready = !!(
-  process.env.APP_ORIGIN &&
+  origin &&
   process.env.OWNER_EMAIL &&
   process.env.SUPABASE_URL &&
   process.env.SUPABASE_PUBLISHABLE_KEY

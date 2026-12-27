@@ -1,6 +1,14 @@
 # Database and data contracts
 
-The sole repository migration is [202612220001_tasks.sql](../supabase/migrations/202612220001_tasks.sql). This describes the schema it creates. Confirm deployed state separately before operational work. Supabase provides `auth.users`, `auth.uid()` and roles. The migration runs in a transaction; it is an initial install, unsafe to rerun as a reset.
+The [initial migration](../supabase/migrations/202612220001_tasks.sql) and [daily planning migration](../supabase/migrations/202612270001_daily_planning.sql) run in order. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
+
+## Phase 2 upgrade order
+
+1. Rehearse both a clean install and a populated upgrade on isolated synthetic staging. Verify roles, owner identity, schema and function ownership. Compare old and new task IDs, versions, plan and deadline pairs, completion times and receipt replay. Exercise competing task and focus requests with separate sessions.
+2. Before any authorized production change, verify independent encrypted backup and isolated recovery. Pause writes and drain in-flight requests. Record pre-change counts and check the initial migration is installed. Never rerun it on a populated project.
+3. Apply only `202612270001_daily_planning.sql` once to an existing initial schema. It runs as a transaction. Check the schema cache exposes the new RPCs, reconcile prior values and confirm one imported event per previous completed row with a known completion timestamp. Verify RLS, grants and denial of direct writes. The old app can continue using its existing column projection and function signature.
+4. Deploy the new app only after database verification. Confirm canonical origin and redirects, signed-out 401, owner access, isolation, saves, search, history, rollover and focus across devices. Reopen old tabs. Use only approved synthetic checks.
+5. If the transaction fails, verify rollback before retrying. After commit, roll the application back to the previous build if needed, keep the additive schema and reload clients. Correct database defects with a reviewed **forward migration**. Never drop history or reset records to reverse a release.
 
 ## Current relational model
 
@@ -14,11 +22,15 @@ erDiagram
     PRIVATE_OWNER {
         boolean singleton PK
         uuid uid FK,UK
+        bigint revision
     }
     PUBLIC_TASKS {
         uuid id PK
         uuid owner_id FK
         text title
+        text description
+        text priority
+        text category
         date planned
         text time
         date cutoff
@@ -43,10 +55,14 @@ Names above represent schema-qualified tables below. Only the referenced identit
 | Table and column | SQL type | Null allowed | Constraint or meaning |
 | --- | --- | --- | --- |
 | `life_private.owner.singleton` | boolean | No | Primary key, default `true`, `check(singleton)` permits only true. At most one registration. |
-| `life_private.owner.uid` | uuid | No | Unique FK → `auth.users(id)`. The verified owner's Auth UUID. |
+| `life_private.owner.uid` | uuid | No | Unique FK → `auth.users(id)`. The verified owner’s Auth UUID. |
+| `life_private.owner.revision` | bigint | No | Starts at zero. Each new accepted task or focus mutation increments it in the same transaction. |
 | `public.tasks.id` | uuid | No | Primary key supplied by caller; stable across updates. |
 | `public.tasks.owner_id` | uuid | No | FK → `auth.users(id)`, derived from `auth.uid()` in the write function. |
 | `public.tasks.title` | text | No | SQL checks `length(trim(title))` from 1 through 120. |
+| `public.tasks.description` | text | Yes | Optional details, up to 2,000 characters. |
+| `public.tasks.priority` | text | No | `none` (default), `low`, `medium`, `high`, `urgent`. |
+| `public.tasks.category` | text | Yes | Free text, up to 40 characters. No assignment during upgrade. |
 | `public.tasks.planned` | date | Yes | Intended work day. |
 | `public.tasks.time` | text | Yes | Plan time, 24-hour `HH:MM`; requires `planned` when present. |
 | `public.tasks.cutoff` | date | Yes | External deadline date. |
@@ -57,10 +73,12 @@ Names above represent schema-qualified tables below. Only the referenced identit
 | `public.tasks.updated_at` | timestamptz | No | Default `now()`; refreshed on successful update. |
 | `life_private.receipts.owner_id` | uuid | No | First part of primary key. |
 | `life_private.receipts.request` | uuid | No | Second part of primary key; client mutation identifier. |
-| `life_private.receipts.payload` | jsonb | No | Submitted task item including the input version. |
+| `life_private.receipts.payload` | jsonb | No | Task input or a focus envelope with the expected version. |
 | `life_private.receipts.created_at` | timestamptz | Yes | Default `now()`; function supplies `now()`. |
 
-Both FKs have PostgreSQL's default `NO ACTION` behavior. Primary keys and the unique owner UUID create implicit unique B-tree indexes: `owner(singleton)`, `owner(uid)`, `tasks(id)`, `receipts(owner_id, request)`. No additional index is declared for owner filtering, completion status or history ordering. Foreign keys do not automatically index referencing columns.
+`public.task_activity` stores a generated ID, owner and task FKs, kind, timestamp, and old/new plan date and time on rescheduling. The activity indexes support task lookup and the dated completion subset. Only the old row’s trustworthy `completed_at` on completed tasks is imported. No old edits, reopenings or reschedules are inferred.
+
+`public.daily_focus` has one row per `(owner_id, day)`, a version and up to three distinct task UUIDs. The only permitted writer checks task ownership and current IST date, accepts an active task for selection and allows removal after completion. Version-zero creates use the unique key; subsequent updates check version, membership and capacity in the update predicate. Empty rows retain version history. A selection never edits the task.
 
 ### Ownership, functions and permissions
 
@@ -68,7 +86,7 @@ Both FKs have PostgreSQL's default `NO ACTION` behavior. Primary keys and the un
 - `public.tasks` has RLS enabled. The migration revokes all table privileges from those three roles and grants `SELECT` to `authenticated`. Policy `read_own` requires **both** `owner_id = auth.uid()` and `public.life_owner()`. No direct client insert, update or delete grant or write policy is provided.
 - `public.life_owner() → boolean` is a stable SQL `SECURITY DEFINER` function checking whether `auth.uid()` matches the private registration. It checks UUID only. Google identity and verified email are enforced in the application.
 - `public.save_task(item jsonb, request_id uuid) → boolean` is a PL/pgSQL `SECURITY DEFINER` function. Its explicit owner check and owner-scoped updates are essential because it executes with definer privileges. Both functions set an empty `search_path`, qualify relations, revoke execution from `PUBLIC` and `anon`, and grant execution to `authenticated`.
-- These are functions exposed via RPC. There are no separate stored procedures, triggers, scheduled jobs or application-defined views in the migration. Review effective hosted grants, function ownership and privileged roles independently.
+- Both planning tables use the same authenticated owner-only SELECT policy as tasks. Direct writes are revoked. `save_focus` and `planner_revision` use definer privileges with empty search path and owner checks. `planner_day` and `search_completed` use invoker privileges with RLS. All RPCs revoke anonymous and public execution. Verify hosted grants independently.
 
 ### Write contract
 
@@ -76,12 +94,12 @@ Both FKs have PostgreSQL's default `NO ACTION` behavior. Primary keys and the un
 2. The function derives user, version, task ID and completion state. A failed owner check raises `42501`. It attempts to insert a receipt keyed by `(owner_id, request)`.
 3. On duplicate key, equal JSONB payload returns `true` immediately with no second mutation. A different payload raises `40001` (request mismatch). Replay confirms acceptance of the original action even if the task has changed since.
 4. Version `0` attempts an insert at version `1`. An update must match task ID, caller UUID and supplied version. It replaces editable fields, increments version and stamps `updated_at`. No affected row, including a conflicting create ID, raises `40001` (stale edit). Exceptions roll back the new receipt with the write.
-5. Completing sets `completed_at` to `now()` if absent. Further edits while done retain it. **Reopening clears it** and completing again stamps a new instant. There is no permanent completion or rescheduling log.
+5. Omitted metadata preserves stored values; explicit null clears description or category. Completing stamps `completed_at`; further edits while done retain it. Reopening clears the current timestamp. Completion, reopening and actual changes to either plan field create separate events in the same transaction, even when two transitions share a save. Identical retries return before any side effect. Focus uses the same receipt namespace with a distinct envelope.
 6. The API maps `42501` to 403 and `40001` to 409. After success it reads current state separately. If that read fails, retrying the same pending request is safe. A new request UUID represents another attempt subject to version checks.
 
 ### Queries and limitations
 
-Active retrieval pages by ascending `id` with exact counts. Completed pages use descending `(updated_at, id)` and an exclusive cursor preserving microseconds. See [request lifecycle](ARCHITECTURE.md#database-access-and-pagination). Separate reads can disagree during concurrent writes; overlap is detected, absence can escape detection. The complete active response remains unbounded by client page size.
+Active retrieval pages by ascending `id` with exact counts. Completed pages use descending `(updated_at, id)` and an exclusive cursor preserving microseconds. Full reads check the revision before and after paging. This relies on all application writes using the granted functions. The complete active response, a single day's completions and one task's history remain unbounded by client page size. See [request lifecycle](ARCHITECTURE.md#database-access-and-pagination).
 
 Times are local text interpreted as IST by the app. There is no per-task zone, creation timestamp, archive marker or constraint tying `done` to `completed_at` outside the function. Receipt JSON contains historical private content indefinitely and lacks a cleanup policy. It is unsuitable as an activity ledger. The development IndexedDB store has different guarantees; see [preview differences](ARCHITECTURE.md#preview-differences). Track gaps in [reliability work](BACKLOG.md).
 

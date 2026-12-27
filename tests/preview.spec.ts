@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 test.beforeEach(async ({ context, request }) => {
   const response = await request.get("/api/tasks");
   expect(response.status()).toBe(503);
@@ -117,6 +117,142 @@ test("previous preview tasks survive upgrade and completed history loads in page
   await page.getByRole("button", { name: "Load older completed tasks" }).click();
   await expect(history).toHaveCount(35);
   await expect(page.getByRole("button", { name: "Load older completed tasks" })).toHaveCount(0);
+  const last = await history.last().locator(".task-title").innerText();
+  await page.reload();
+  await page.getByRole("button", { name: "All tasks", exact: true }).click();
+  await expect(history).toHaveCount(30);
+  await page.getByRole("searchbox").fill(last);
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("region", { name: "Completed" }).getByText(last, { exact: true })).toHaveCount(1);
+});
+
+function button(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true });
+}
+
+async function capture(page: Page, title: string, details: Record<string, string> = {}) {
+  await button(page, "Add task").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Task", { exact: true }).fill(title);
+  for (const [key, value] of Object.entries(details)) {
+    const input = dialog.getByLabel(key, { exact: true });
+    if (key === "Priority") await input.selectOption(value);
+    else await input.fill(value);
+  }
+  await button(page, "Save").click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test("enhanced capture, focus, quick actions, history, weekly navigation and review across IST midnight", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T08:00:00Z"));
+  await page.goto("/");
+  await button(page, "Inbox").click();
+  await capture(page, "Book train", { Priority: "urgent", Category: "Travel", Description: "Window seat",
+    "Deadline date": "2027-01-01", "Deadline time": "10:00" });
+  const menu = button(page, "Actions for Book train");
+  await menu.press("Enter");
+  await button(page, "Add to today's focus").click();
+  await button(page, "Today").click();
+  await expect(page.getByText("1 of 3 focus tasks")).toBeVisible();
+  await expect(page.locator("article")).toContainText("Inbox");
+  await page.reload();
+  await page.locator(".entry").click();
+  await expect(page.getByLabel("Description")).toHaveValue("Window seat");
+  await expect(page.getByLabel("Plan date")).toHaveValue("");
+  await page.getByLabel("Plan date").fill("2026-12-31");
+  await page.getByLabel("Plan time").fill("08:45");
+  await page.getByLabel("Priority").selectOption("high");
+  await button(page, "Save").click();
+  await menu.click();
+  await button(page, "Tomorrow").click();
+  await expect(page.locator("article")).toContainText("08:45");
+  await button(page, "Upcoming").click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText("Due 1 Jan 2027, 10:00");
+  await menu.click();
+  await page.getByRole("button", { name: /Next Monday/ }).click();
+  await button(page, "Next week").click();
+  await expect(page.getByText(/2027-01-04 – 2027-01-10/)).toBeVisible();
+  await expect(page.locator("article")).toContainText("08:45");
+  await menu.click();
+  await page.getByLabel("Another date").fill("2027-01-06");
+  await button(page, "Move").click();
+  await expect(page.locator("article")).toContainText("6 Jan 2027");
+  await menu.click();
+  await button(page, "Remove plan · return to Inbox").click();
+  await button(page, "Previous week").click();
+  await expect(page.locator("article")).toContainText("Inbox");
+  await button(page, "Add task for 2027-01-02").click();
+  await expect(page.getByLabel("Plan date")).toHaveValue("2027-01-02");
+  await button(page, "Cancel").click();
+  await button(page, "Today").click();
+  await button(page, "Toggle Book train").click();
+  await expect(page.getByText(/1 of 1 done/)).toBeVisible();
+  await expect(page.locator("article")).toContainText("Focus");
+  await button(page, "Toggle Book train").click();
+  await expect(page.getByText(/0 of 1 done/)).toBeVisible();
+  await page.locator(".entry").click();
+  await expect(page.getByLabel("Plan time")).toHaveValue("");
+  await expect(page.getByLabel("Deadline date")).toHaveValue("2027-01-01");
+  await button(page, "Task history").click();
+  await expect(page.locator(".activity li")).toHaveCount(7);
+  await expect(page.locator(".activity li").first()).toContainText("Reopened");
+  await page.keyboard.press("Escape");
+  await button(page, "Cancel").click();
+  await page.clock.setFixedTime(new Date("2026-12-31T18:30:01Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("0 of 3 focus tasks")).toBeVisible();
+  await button(page, "Daily review").click();
+  await page.getByLabel("Review date").fill("2026-12-31");
+  await expect(page.locator(".evidence")).toContainText("Reopened");
+  await expect(page.locator(".evidence")).toContainText("Focus");
+});
+
+test("focus removal and combined text and metadata filters with reset", async ({ page }) => {
+  await page.goto("/");
+  await button(page, "Inbox").click();
+  await capture(page, "Outline", { Priority: "high", Category: "Custom", Description: "Research notes" });
+  await capture(page, "Other");
+  await button(page, "Actions for Outline").click();
+  await button(page, "Add to today's focus").click();
+  await button(page, "Actions for Outline").click();
+  await button(page, "Remove from focus").click();
+  await page.getByRole("searchbox").fill("NOTES");
+  await button(page, "Filters").click();
+  await page.getByLabel("Priority").selectOption("high");
+  await page.getByLabel("Category").fill("custom");
+  await button(page, "Apply filters").click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText("Outline");
+  await page.getByRole("combobox", { name: "Status" }).selectOption("completed");
+  await button(page, "Apply filters").click();
+  await expect(page.getByText(/No matching tasks/)).toBeVisible();
+  await button(page, "Reset").click();
+  await expect(page.locator("article")).toHaveCount(2);
+  await button(page, "Today").click();
+  await expect(page.getByText(/Your day is clear/)).toBeVisible();
+});
+
+test("two tabs cannot take the last focus slot together", async ({ page, context }) => {
+  await page.goto("/");
+  for (const title of ["One", "Two", "Three", "Four"]) await capture(page, title);
+  for (const title of ["One", "Two"]) {
+    await button(page, `Actions for ${title}`).click();
+    await button(page, "Add to today's focus").click();
+  }
+  await expect(page.getByText("2 of 3 focus tasks")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.getByText("2 of 3 focus tasks")).toBeVisible();
+  await button(page, "Actions for Three").click();
+  await button(other, "Actions for Four").click();
+  await Promise.all([page, other].map(tab => button(tab, "Add to today's focus").click()));
+  for (const tab of [page, other]) {
+    await expect(tab.getByText("3 of 3 focus tasks")).toBeVisible();
+    await expect(tab.locator(".attributes strong")).toHaveCount(3);
+  }
+  const conflicts = await Promise.all([page, other].map(tab => tab.getByText(/Focus has changed/).count()));
+  expect(conflicts[0] + conflicts[1]).toBe(1);
 });
 
 test("resuming across IST midnight updates missed plans and date-only deadlines", async ({ page }) => {
@@ -215,4 +351,80 @@ test("a failed refresh keeps the previous task and announces stale data until re
   await alert.getByRole("button", { name: "Retry" }).click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Last sync");
+});
+
+test("planning screens reflow across phone, tablet and desktop widths", async ({ page }) => {
+  test.setTimeout(90000);
+  const directory = process.env.LIFEOS_SCREENSHOTS;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-12-30T05:00:00Z"));
+  await page.goto("/");
+  async function inspect(name: string) {
+    for (const width of [360, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: width >= 768 ? 950 : 844 });
+      await expect(page.getByText("Refreshing…", { exact: true })).toHaveCount(0);
+      const overflow = await page.evaluate(() =>
+        [...document.querySelectorAll("html, dialog, .editor-body, .entry, nav, .toolbar, .filters")]
+          .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.nodeName));
+      expect(overflow, `${name} at ${width}px`).toEqual([]);
+      if (name === "all" || name === "inbox")
+        expect((await button(page, "Filters").boundingBox())?.height).toBeLessThanOrEqual(48);
+      if (width < 768) {
+        for (const target of await page.locator("nav button,.add-task,article button").all()) {
+          const box = await target.boundingBox();
+          expect(box?.width).toBeGreaterThanOrEqual(48);
+          expect(box?.height).toBeGreaterThanOrEqual(48);
+        }
+      }
+      if (directory) await page.screenshot({ path: `${directory}/${width}-${name}.png`, animations: "disabled" });
+    }
+  }
+  await expect(page.getByText(/Your day is clear/)).toBeVisible();
+  await inspect("empty");
+  await capture(page, "Send revised estimate", { "Plan date": "2026-12-29", "Deadline date": "2026-12-30",
+    "Deadline time": "10:00", Priority: "urgent", Category: "Projects" });
+  await capture(page, "Review interview notes", { "Plan time": "11:30", Priority: "high", Category: "Career",
+    Description: "Revisit the two open questions before the call." });
+  await button(page, "Actions for Review interview notes").click();
+  await button(page, "Add to today's focus").click();
+  await capture(page, "Walk by the lake", { "Plan time": "17:30", Category: "Health" });
+  await capture(page, "Sort receipts", { "Plan date": "2026-12-28" });
+  await capture(page, "Confirm room booking");
+  await button(page, "Toggle Confirm room booking").click();
+  await button(page, "Inbox").click();
+  await capture(page, "Send project brief", { "Deadline date": "2026-12-31", Priority: "high", Category: "Projects" });
+  await capture(page, "Pick up library books", { Category: "Personal" });
+  await capture(page, "Compare return tickets");
+  await inspect("inbox");
+  await button(page, "Today").click();
+  await inspect("today");
+  await button(page, "Daily review").click();
+  await inspect("review");
+  await button(page, "Back to Today").click();
+  await page.locator(".entry").filter({ hasText: "Review interview notes" }).click();
+  await inspect("editor");
+  await button(page, "Cancel").click();
+  await button(page, "Actions for Sort receipts").click();
+  await button(page, "Tomorrow").click();
+  await button(page, "Upcoming").click();
+  await inspect("upcoming");
+  await page.locator(".entry").filter({ hasText: "Sort receipts" }).click();
+  await button(page, "Task history").click();
+  await expect(page.locator(".activity")).toContainText("Rescheduled");
+  await inspect("history");
+  await button(page, "Back to edit").click();
+  await button(page, "Cancel").click();
+  await button(page, "All tasks").click();
+  await page.getByRole("button", { name: /switch to light mode/i }).click();
+  await button(page, "Filters").click();
+  await page.getByLabel("Priority").selectOption("high");
+  await button(page, "Apply filters").click();
+  await expect(page.locator("article")).toHaveCount(2);
+  await inspect("all");
+  await page.evaluate(() => {
+    indexedDB.open = () => { throw new Error("Synthetic storage failure"); };
+  });
+  await button(page, "Refresh").click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Unable to refresh");
+  await inspect("error");
 });

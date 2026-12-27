@@ -4,6 +4,19 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 2 — Daily planning
+
+- **DAY-001, DAY-002:** distinct deadline, focus, schedule, missed and completion sections, up to three dated selections, progress and simple daily review. Title-only capture and the Obsidian shell remain available.
+- **Authentication:** normalized validated application origins, preserving exact browser-origin checks. The owner reports Google sign-in working after correcting the production setting. No hosted verification was performed here.
+- **REL-001:** reproduced a concurrent reopen disappearing from both reads. Revision checks now reject mixed full snapshots with retryable 503.
+- **Local evidence:** [verification](TESTING.md#phase-2-local-verification) passed lint, typecheck, production build, 32 Node and 15 browser tests. Hosted and physical-device checks remain open.
+
+### Phase 3 — Foundations only
+
+- **TSK-001, TSK-002:** task activity, optional description and category, priority, filters, paged completed search, fast rescheduling and preview v3.
+- **CAL-001:** Monday-based Upcoming agenda with separate deadlines and date-specific capture. Recurrence, monthly planning, time blocks and calendar integration remain open.
+- **Upgrade:** apply the [forward migration](DATABASE.md#phase-2-upgrade-order) before deploying. No hosted changes, new dependencies or production data operations.
+
 ### Phase 1 — Obsidian planner
 
 - **Added:** owner-selected [Obsidian](DESIGN_SYSTEM.md) tokens, a remembered light option, shared LifeOS identity, Lucide icons, collapsible desktop sidebar, mobile navigation, account menu and reachable capture (UI-001, UI-002).

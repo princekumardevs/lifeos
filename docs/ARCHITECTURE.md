@@ -14,7 +14,7 @@ flowchart LR
   S --> A["Supabase Auth"]
   A <-->|OAuth via browser| G["Google identity"]
   S --> D["Supabase Data API"]
-  D -->|SELECT with RLS| T["PostgreSQL tasks"]
+  D -->|SELECT with RLS| T["Tasks, activity and daily focus"]
   D -->|RPC| F["Owner and save functions"]
   F --> T
   F --> V["Private owner and receipts"]
@@ -50,7 +50,7 @@ See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScrip
 
 1. On `GET /`, `ready` requires all four [server settings](../README.md). If incomplete in development, select preview. Outside development, show setup incomplete. Configured mode always uses cloud requests, including on a developer laptop.
 2. The client opens in loading state. On visible mount the hook sets the clock and asks the controller to load. Authenticated access is determined by the API. A page shell alone grants no access.
-3. The controller validates the returned snapshot before rendering. For active tasks it filters the chosen view and sorts by deadline date, deadline time, plan date, plan time, then ID, with absent dates/times last within each group. Completed items retain server order.
+3. The controller validates the returned snapshot before rendering. Active ordering uses deadline date/time, descending priority, plan date/time and ID. Absent dates/times sort last. Today partitions this list by due date, focus, plan and missed plan; the scheduled group sorts by time first. The weekly agenda uses the relevant time then ID. Completed pages retain server order.
 
 ### Authentication
 
@@ -60,9 +60,10 @@ Each task request creates a server client using the request cookie jar. The adap
 
 ### Database access and pagination
 
-- `GET /api/tasks` launches two independent reads in parallel. Active rows use `done=false`, ascending immutable `id`, `id > last`, requests of up to 1,000 and exact remaining counts. Short pages can still have successors. Missing counts, impossible count/page combinations or a non-advancing active cursor fail explicitly.
+- The planner sends `POST /api/tasks` with a validated `query` (IST date, optional filters or activity task ID), optional `before` cursor or a change. This keeps search terms out of URLs. Legacy GETs and writes without a query retain the earlier response projection. Active rows use `done=false`, ascending immutable `id`, `id > last`, requests of up to 1,000 and exact remaining counts. Short pages can still have successors. Missing counts, impossible count/page combinations or a non-advancing active cursor fail explicitly.
 - Completed rows use `done=true`, descending `(updated_at, id)`, up to 30 per page. `GET /api/tasks?updated_at=…&id=…` validates the cursor and reads strictly older tuples. Keep PostgreSQL timestamp precision. Completed history is ordered by **update**, so editing a completed task can move it.
-- Full responses contain `active`, `completed`, `next`; cursor reads return `completed`, `next`. Task fields exclude owner and audit timestamps. A duplicate across active and recent results raises 503. A concurrent reopen can leave an ID in neither result ([REL-001](BACKLOG.md)). A snapshot here describes the response shape; reads share no transaction.
+- `planner_day` returns the owner's revision, focus and latest recorded completion per task for one IST day, including currently reopened items. Active, recent and optional per-task activity reads follow in parallel. A final `planner_revision` must match the opening revision. A changed revision or duplicate between active and completed returns retryable 503 (REL-001). Separate cursor reads remain live, so edits can change later pages. Refresh for current ordering.
+- Full responses contain `active`, `completed`, `next`, plus `daily` for planner queries and `history` when requested. Active search uses the complete snapshot. Completed search uses typed `search_completed` RPC parameters with literal substring matching before paging. Only validated timestamps and UUIDs enter the PostgREST cursor expression. Calendar-day completions come from events, independent of history page position.
 
 ### Task mutation
 
@@ -77,7 +78,7 @@ sequenceDiagram
   API->>API: Check configuration and origin
   API->>DB: Verify user and owner
   API->>API: Validate change
-  API->>DB: save_task(item, request_id)
+  API->>DB: save_task or save_focus(item, request_id)
   alt Accepted or identical replay
     DB-->>API: true
     API->>DB: Read active and recent completed pages
@@ -94,7 +95,7 @@ The planner assigns a permanent UUID when it opens a new draft; toggling uses th
 
 ### Synchronization, caching and failure handling
 
-- `focus`, `pageshow` and visible `visibilitychange` update the clock and request a read unless busy or within three seconds of the previous focus request. The 15-second visible timer updates **time only**. Manual refresh can supersede a read. There is no background polling or real-time subscription.
+- `focus`, `pageshow` and visible `visibilitychange` update the clock and request a read unless busy or within three seconds of the previous focus request. The 15-second visible timer also refreshes on IST date rollover. Manual refresh can supersede a read. There is no background polling or real-time subscription.
 - The controller aborts superseded reads and checks request identity even when cancellation is ignored. Saves supersede reads and block competing work. Disposal invalidates pending responses. An older-history read appends unseen IDs without advancing **Last sync**. Only a successful full read or save advances it.
 - Cloud fetch uses `cache: "no-store"`; task and auth handlers return private, no-store responses including handled failures and redirects. Current cloud data and drafts live in memory. Keep private responses out of shared caches and any future service worker cache.
 - First-load failure offers retry without a false empty day. A failed refresh keeps the last list and warns that it may be stale. Failed saves can be retried while pending. A genuine access loss unmounts private UI, including drafts, and clears pending state.
@@ -110,7 +111,7 @@ The planner assigns a permanent UUID when it opens a new draft; toggling uses th
 
 ### Preview differences
 
-IndexedDB `lifeos-local-v1`, version 2, stores `tasks` and `requests`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no actual completion time. Close blocking old tabs. A read/write transaction checks versions and remembers request IDs as booleans. Preview does not compare replay payloads or exercise cloud authentication, RLS, network limits or server timestamps. Preview and cloud never merge.
+IndexedDB `lifeos-local-v1`, version 3, stores `tasks`, `requests`, `focus` and `activity`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no completion time. v2 rows retain their ordering. Close blocking old tabs. One transaction checks versions and stores events and serialized receipts. Legacy boolean receipts can confirm only request identity. Preview uses browser timestamps, scans completed cursors for matches and never merges with the cloud.
 
 ## Growth plan
 
