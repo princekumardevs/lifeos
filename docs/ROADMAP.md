@@ -64,7 +64,7 @@ Keep these separate from Phase 0.2's automated results. Follow [hosted acceptanc
 
 ### Phase 2 — Dashboard and Today · Completed
 
-**Local delivery:** DAY-001 and DAY-002 cover task attention, three daily selections, title-first capture, completion progress and dated review. [Local verification](TESTING.md#phase-2-local-verification) includes overlap, stale and empty states, focus, history and rollover. Deployment, timing real daily use and the hosted/device checks above remain outstanding.
+**Delivery:** the owner reports deployment and verification at `b2f4605`. DAY-001 and DAY-002 cover task attention, three daily selections, title-first capture, completion progress and dated review. [Local verification](TESTING.md#phase-2-local-verification) includes overlap, stale and empty states, focus, history and rollover. Keep separate device, recovery and security evidence for the checks above.
 
 - **Objective and scope:** show urgent work, top three priorities, quick capture and the next useful action. Start with task data and a simple review.
 - **Dependencies and boundary:** Phase 1, reliable task reads and date rules. Add other summaries only when their sources exist. No invented metrics or placeholder widgets.
@@ -80,7 +80,9 @@ Keep these separate from Phase 0.2's automated results. Follow [hosted acceptanc
 - **Acceptance and verification:** reschedule one occurrence without shifting its deadline or unrelated dates. Test restored history, recurrence boundaries, zones, overlaps, keyboard scheduling, conflicts and pagination.
 - **Risk and exit:** series edits and sync can duplicate or hide work. Exit with traceable rescheduling, preserved completion evidence and a usable manual planner.
 
-### Phase 4 — Habits and routines · Planned
+### Phase 4 — Habits and routines · In progress
+
+**Local increment ready for review:** HAB-001 (four habit types, routines, effective daily/weekday rules, Today and retirement) and HAB-002 (dated corrections, streaks, consistency and heatmap). [Migration and hosted acceptance](DATABASE.md#phase-4-upgrade-order) remain open. Weekly quotas, advanced schedules and task review summaries are deferred. Phase 3 scope is unchanged.
 
 - **Objective and scope:** define schedules, group daily routines, log or correct occurrences, excuse skips and calculate consistency.
 - **Dependencies and boundary:** date helpers, owner-isolated records and Today. Manual logging first; no dependency on FitTrack or notification delivery.

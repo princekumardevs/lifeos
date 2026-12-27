@@ -6,7 +6,7 @@ LifeOS is a private personal operating system for one owner. The first major mil
 
 The owner moves between an Android smartphone for quick actions and a Windows laptop for planning, study and development. Current interests include engineering education, placements, software projects, training and personal finance. These inform requirements; they are not records to create. Defaults are Asia/Kolkata, INR and a Monday week start. The planner currently uses IST; currency and week preferences belong to future features.
 
-**Release boundary:** the [deployed application](../README.md) is a private task planner with Google sign-in and owner-only cloud access. Phase 2 and the following Phase 3 foundations are implemented locally, pending authorized migration and deployment. Development also supports an isolated preview. Module status describes repository scope.
+**Release boundary:** the owner reports Phase 2 deployed and verified at `b2f4605`, including partial Phase 3 foundations. Habits are local pending review, migration and hosted acceptance. Development also supports an isolated preview. Module status describes repository scope.
 
 ## Problems and outcomes
 
@@ -57,11 +57,11 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 1. Command Center and Today
 
-**P0 · Status:** Today groups due and overdue deadlines, daily focus, scheduled work, missed plans and actual completions. The owner can choose up to three tasks per IST date, capture work and open a daily review. Cross-module summaries remain planned.
+**P0 · Status:** Today groups due and overdue deadlines, daily focus, scheduled work, missed plans and actual completions. The owner can choose up to three tasks per IST date, capture work and open a daily review. The local habit checklist loads independently.
 
 **Purpose and workflow.** Answer “What requires my attention?”, “What should I do next?”, “What is happening today?” and “What am I neglecting?” Open a compact daily overview, identify urgent items and important deadlines, select up to three priorities, then act or capture something quickly.
 
-**Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Add a habit checklist, workout summary, learning targets and evening review. Later allow configurable widgets and an optional daily briefing.
+**Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Keep habit progress distinct. Add a workout summary, learning targets and evening review later.
 
 **Data and boundaries.** Read dated task, calendar, habit, FitTrack and learning projections with source IDs, completion state and freshness. Store priority selections and layout choices separately. Respect source visibility and keep sensitive details out of summaries by default.
 
@@ -105,11 +105,15 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 5. Habits and Routines
 
-**P1 · Status:** planned.
+**P1 · Status:** HAB-001 and HAB-002 implemented locally. Hosted acceptance pending.
 
 **Purpose and workflow.** Help the owner build consistency without logging an activity twice. Define a target and schedule, group it into morning or evening routines, log or excuse today's occurrence, then review and correct history.
 
-**Core and expansion.** Support boolean, numeric, duration, frequency, scheduled-day and avoidance habits on daily, weekly or custom schedules. Include groups, planned rest, excused skips and retirement. Add reminders, streaks, consistency percentages, calendar heatmaps and historical analytics.
+**Core.** Boolean and avoidance require explicit outcomes. Numeric and duration (minutes) record achieved quantities, including above target. Zero is unsuccessful. Daily or selected ISO weekdays, four routine groups and display order cover this increment. Type and start are fixed. New habits start today or later. Target, unit, weekday changes and permanent retirement start tomorrow at the earliest. Metadata changes immediately. Weekly quotas, advanced recurrence, reminders, integrations and habit summaries inside task Daily review remain deferred.
+
+**Calculations.** Use Asia/Kolkata days, Monday weeks and calendar months containing the selected date. Count completed scheduled days through today. Rest and excused skips are neutral; elapsed partial, failed or missing days reset the run. Today can extend the run but cannot break it before midnight. Longest is the largest run across all elapsed history including today. Retirement freezes the final run. Consistency is completions over eligible days, rounded to a whole percentage; exclude rest, excuses, future dates and unresolved today (partial or unlogged). Explicit failure counts immediately. Display N/A for 0/0. Today’s checklist includes still-open scheduled work in its count and stays separate from task progress.
+
+**Examples.** With Monday complete, Tuesday rest, Wednesday excused, Thursday complete and Friday partial today, streak and longest are 2, consistency 2/2. An explicit Friday failure makes it 2/3 while the streak stays 2 until midnight. On Saturday with no further action it is 0 current, 2 longest, 2/3. Correcting Friday to done yields 3, 3 and 3/3. A target increase from 10 to 20 on Saturday keeps Friday’s 12 a success. A week of only rest and excuses is N/A.
 
 **Data and boundaries.** Preserve effective-dated schedules, target units, occurrence dates, values, source IDs and corrections. Link Today, goals and optional FitTrack completion signals. Keep health-derived details scoped to authorized habits.
 

@@ -41,6 +41,11 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 - **ADR-021 — Focus and activity.** One versioned UUID array per owner and day bounds focus at three. Only the checked RPC can edit it. The array relies on task IDs remaining stable; revisit referential integrity before adding deletion. Store task transitions separately from retry receipts. Reviews combine completion evidence with current titles and outstanding work. Reconstructing full historical task snapshots would require additional evidence.
 - **ADR-022 — Search.** Keep active filtering in the browser and pass completed-search parameters to an invoker SQL function before keyset paging. Literal substring matching requires no search service. Measure scans with growing history before considering a text index. The read query travels in a same-origin POST to avoid putting text in request URLs.
 
+## Phase 4 decisions · Adopted locally
+
+- **ADR-023 — Dated rules.** Store inclusive versions and an exclusive retirement date. Tomorrow is the first mutable day; today remains correctable under its existing target. A per-habit row lock and independent daily versions serialize decisions without conflicting across unrelated logs. Undo retains an unlogged row so stale version-zero writes cannot recreate a cleared log. Previous values have their own correction history independent of receipt retention.
+- **ADR-024 — Bounded habit reads.** One stable invoker projection keeps detail and streaks consistent without changing the planner revision. SQL computes lifetime runs; the browser computes short ratios from the returned days. Preview mirrors lifetime logic in TypeScript, checked against synthetic SQL results. The cost is a lifetime scan for the inspected habit. Revisit if measured history latency warrants caching and correction invalidation. Native dialogs and CSS suffice; no new dependencies.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

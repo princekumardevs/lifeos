@@ -16,6 +16,12 @@ One Google identity can access one private workspace. Protect against other sign
 
 On a current request's 401 or access-denied 403, [sync](../lib/sync.ts) clears private state and retry data; the workspace and draft unmount. An origin-specific task write 403 preserves the existing authorized workspace and reports a blocked save. Service errors retain previously loaded results with a stale warning. The client discovers loss of access on a request; there is no continuous revocation listener. [Error mapping](ARCHITECTURE.md#synchronization-caching-and-failure-handling) and [open checks](BACKLOG.md) cover recovery.
 
+### Habits
+
+`POST /api/habits` applies the same configured origin, confirmed Google owner, registered UUID, private no-store and session-loss policy to reads and writes. Names, descriptions, values, corrections and request IDs travel in bodies. Exclude them from diagnostics, analytics, screenshots and URLs. Use synthetic preview data only. Verify platform request and SQL logging settings before deployment. Receipts and correction history contain sensitive historical values; retention review remains open.
+
+All four tables enforce owner-specific SELECT RLS. Public, anonymous and authenticated direct writes are revoked. `habit_day` uses invoker rights. Only authenticated users get execute grants; `save_habit` checks the owner before privileged writes, uses a fixed empty search path, derives ownership from the session and never accepts an owner argument. Check actual hosted privileges, schema exposure and function owner in staging. Include all four tables and both RPCs in backup and recovery. Remap composite owner keys consistently if identity recovery requires it.
+
 ### Operational requirements
 
 - Keep the OAuth audience narrow, allow only required redirects and disable unused providers. Verify the exact Google identity before registering its UUID. See [setup](../README.md#google-oauth-and-owner-registration). Never open access to diagnose login problems.
@@ -26,7 +32,7 @@ On a current request's 401 or access-denied 403, [sync](../lib/sync.ts) clears p
 
 ## Planned privacy controls
 
-LifeOS stores tasks, dated focus selections, activity and private mutation receipts. Treat descriptions, categories, search terms and historical entries as private. Search uses request bodies and parameterized database arguments. Do not log these inputs. Apply owner RLS and verify effective grants for all three public tables in each environment. The following categories require explicit design before expansion:
+LifeOS stores tasks, dated focus selections, activity, habits and private mutation receipts. Treat descriptions, categories, search terms and historical entries as private. Search uses request bodies and parameterized database arguments. Do not log these inputs. Apply owner RLS and verify effective grants for all public tables in each environment. The following categories require explicit design before expansion:
 
 | Category | Minimum safe handling |
 | --- | --- |

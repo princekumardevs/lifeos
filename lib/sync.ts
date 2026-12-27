@@ -56,6 +56,14 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
     notify(state);
   }
 
+  function loseAccess(status: 401 | 403) {
+    active?.abort();
+    active = undefined;
+    pending = undefined;
+    options = {};
+    update({ ...initialState, phase: status === 401 ? "signedOut" : "forbidden" });
+  }
+
   async function run(change?: Change, before?: Cursor) {
     if (disposed || state.save === "saving") return false;
     // Cancellation saves work; identity also protects against transports
@@ -88,9 +96,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
       const status = e instanceof RequestFailure ? e.status : 0;
       const originMismatch = e instanceof RequestFailure && e.originMismatch;
       if (status === 401 || (status === 403 && !originMismatch)) {
-        pending = undefined;
-        options = {};
-        update({ ...initialState, phase: status === 401 ? "signedOut" : "forbidden" });
+        loseAccess(status);
       } else if (change) {
         const conflict = status === 409;
         update({
@@ -118,6 +124,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
   }
 
   return {
+    loseAccess,
     refresh: () => run(),
     select(next: Partial<Query>) {
       if (state.save === "saving") return;

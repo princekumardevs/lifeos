@@ -4,6 +4,15 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 4 — Habits and routines · local
+
+- **HAB-001:** daily and weekday schedules, groups, display order, four log types, future starts, effective rule changes, retirement and separate Today controls.
+- **HAB-002:** dated corrections, strict streaks, weekly and monthly consistency, inspectable calendar and explicit missing, failed, partial, rest and excused states.
+- **Local evidence:** [verification](TESTING.md#phase-4-local-verification) passed lint, typecheck, build, 42 Node tests and 20 browser tests, including the existing 47 cases.
+- **Upgrade:** [202612270002_habits.sql](DATABASE.md#phase-4-upgrade-order) before the app. No new configuration or dependencies. Local review only. Weekly quotas, advanced schedules and task review integration remain deferred.
+
+## Phase 2 release · owner-reported deployment at `b2f4605`
+
 ### Phase 2 — Daily planning
 
 - **DAY-001, DAY-002:** distinct deadline, focus, schedule, missed and completion sections, up to three dated selections, progress and simple daily review. Title-only capture and the Obsidian shell remain available.

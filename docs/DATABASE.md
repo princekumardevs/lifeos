@@ -1,6 +1,21 @@
 # Database and data contracts
 
-The [initial migration](../supabase/migrations/202612220001_tasks.sql) and [daily planning migration](../supabase/migrations/202612270001_daily_planning.sql) run in order. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
+Run the [initial migration](../supabase/migrations/202612220001_tasks.sql), [daily planning migration](../supabase/migrations/202612270001_daily_planning.sql) and [habit migration](../supabase/migrations/202612270002_habits.sql) in order on a new project. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
+
+## Phase 4 upgrade order
+
+1. Rehearse the full sequence and a populated Phase 2 upgrade in isolated staging with synthetic data. Verify authorization, independent encrypted backup and restore, function ownership, concurrent clients and PostgREST exposure. Obtain separate release approval.
+2. Pause writes, drain requests and record counts, owner mapping, planner revision and sample task versions, focus, events and receipts securely. Confirm the first two migrations are installed. Stop on schema divergence.
+3. On Phase 2 apply **only `202612270002_habits.sql`**, once, transactionally. No seed, task DDL, owner change or backfill. Reconcile existing data and revision, confirm four empty tables, RLS, SELECT-only owner access, grant restrictions, anonymous and non-owner denial, and schema cache visibility for `habit_day` and `save_habit`.
+4. Deploy the reviewed app after database verification, preserving the four environment settings. Refresh tabs. Verify sign-in/out, denial and an approved synthetic habit creation, correction, retry and competing edit on Android and Windows. Recheck planning and focus before resuming normal use.
+5. On SQL failure verify rollback. After commit, revert the application to Phase 2 if needed, retain tables, logs and receipts and use a reviewed forward migration for fixes. Never rerun old SQL or drop data to roll back the app.
+
+## Habit contract
+
+- `habits` uses `(owner_id,id)` and a version, fixed type and start, current name/description, routine, order and exclusive retirement date. `habit_rules` adds inclusive `effective` to that key. The latest applicable row supplies ISO weekdays (1–7), target and unit. New rows start today or later. Changes use the later of tomorrow and start; repeated edits replace only a pending rule. Retirement tomorrow can cancel a future start.
+- `habit_logs` has one versioned row per owner, ID and day, with timestamp. `amount` carries a nonnegative numeric value; positive targets and amounts support up to three fractional places and a maximum of one billion. Duration uses `min`. Explicit outcomes are `done`, `failed`, `excused`, `unlogged` (undo retains the version). Rest is derived. The write RPC checks the applicable schedule and IST date, including when correcting a retired habit.
+- `habit_corrections` references the log and adds prior version to the key. Each replacement copies the old result and amount and stamps the correction. First historical entry records prior absence as version 0. History, log and `life_private.receipts` insert commit together. A `{habit: item}` envelope separates task and focus payloads. Replay returns before side effects; mismatched reuse raises `40001`.
+- `save_habit` derives identity, checks `life_owner()` and locks the habit before checking versions. Competing creates use the unique key. Each date has independent log versions; definition edits compare the habit version. A concurrent rule edit cannot change a loggable day's target. One stable invoker `habit_day` statement reads the entire projection under RLS. Habit writes leave `planner_revision` unchanged. No task pages depend on habit state.
 
 ## Phase 2 upgrade order
 
@@ -10,7 +25,7 @@ The [initial migration](../supabase/migrations/202612220001_tasks.sql) and [dail
 4. Deploy the new app only after database verification. Confirm canonical origin and redirects, signed-out 401, owner access, isolation, saves, search, history, rollover and focus across devices. Reopen old tabs. Use only approved synthetic checks.
 5. If the transaction fails, verify rollback before retrying. After commit, roll the application back to the previous build if needed, keep the additive schema and reload clients. Correct database defects with a reviewed **forward migration**. Never drop history or reset records to reverse a release.
 
-## Current relational model
+## Task relational model
 
 ```mermaid
 erDiagram
@@ -73,7 +88,7 @@ Names above represent schema-qualified tables below. Only the referenced identit
 | `public.tasks.updated_at` | timestamptz | No | Default `now()`; refreshed on successful update. |
 | `life_private.receipts.owner_id` | uuid | No | First part of primary key. |
 | `life_private.receipts.request` | uuid | No | Second part of primary key; client mutation identifier. |
-| `life_private.receipts.payload` | jsonb | No | Task input or a focus envelope with the expected version. |
+| `life_private.receipts.payload` | jsonb | No | Task input, focus or habit envelope with the expected version. |
 | `life_private.receipts.created_at` | timestamptz | Yes | Default `now()`; function supplies `now()`. |
 
 `public.task_activity` stores a generated ID, owner and task FKs, kind, timestamp, and old/new plan date and time on rescheduling. The activity indexes support task lookup and the dated completion subset. Only the old row’s trustworthy `completed_at` on completed tasks is imported. No old edits, reopenings or reschedules are inferred.
@@ -115,9 +130,6 @@ erDiagram
     RECURRENCE ||--o{ RECURRENCE_EXCEPTION : overrides
     TASK ||--o{ CALENDAR_MAPPING : projects
     INTEGRATION ||--o{ CALENDAR_MAPPING : identifies
-    PROFILE ||--o{ HABIT : defines
-    HABIT ||--o{ HABIT_SCHEDULE : versions
-    HABIT_SCHEDULE ||--o{ HABIT_LOG : contextualizes
     PROFILE ||--o{ GOAL : pursues
     GOAL ||--o{ MILESTONE : contains
     GOAL ||--o{ GOAL_ENTRY : measures
@@ -136,7 +148,7 @@ erDiagram
 | Domain | Data to preserve when designing a migration |
 | --- | --- |
 | Profile, tasks, recurrence | Locale preferences; immutable task events with old/new plan and completion instants; series rules, original occurrence keys, exceptions and source zones. |
-| Habits and goals | Effective schedule intervals, rest/skip status, corrected logs, goal units and baselines, dated milestones and progress entries. Link tasks and habits through stable IDs. |
+| Goals | Goal units and baselines, dated milestones and progress entries. Link tasks and habits through stable IDs. |
 | Calendar and integrations | Provider account, external identifiers, versions, sync cursor, last success, consent and revocation state. Isolate credentials from readable records. |
 | Career and learning | Opportunity sources, company-specific application stages, confirmed deadlines, session duration, topic and revision outcomes. |
 | Finance | Account, amount in integer paise, currency, booking date, transfer group and import identity. |

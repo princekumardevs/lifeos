@@ -1,6 +1,6 @@
 # Architecture
 
-LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. The current domain is tasks. Preserve the single deployment as domains grow. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
+LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. Tasks and habits share the workspace and authentication. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
 
 ## Current system
 
@@ -17,10 +17,11 @@ flowchart LR
   D -->|SELECT with RLS| T["Tasks, activity and daily focus"]
   D -->|RPC| F["Owner and save functions"]
   F --> T
+  F --> H["Habits, rules, logs and corrections"]
   F --> V["Private owner and receipts"]
 ```
 
-The browser follows OAuth redirects. The planner makes same-origin task requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
+The browser follows OAuth redirects. The planner makes same-origin task and habit requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
 
 ### Technology inventory
 
@@ -33,6 +34,16 @@ The browser follows OAuth redirects. The planner makes same-origin task requests
 | Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
 
 See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need. No service worker or PWA installation flow exists.
+
+## Habit reads and synchronization
+
+The task controller gates the private workspace. Once open, [useHabits](../app/use-habits.ts) manages independent loading, refresh, errors, retries and drafts on Today and Habits. An unavailable habit service leaves task actions usable. Manual refresh, focus, resume, IST rollover and successful writes refresh the visible projection. Superseded reads cannot overwrite newer results. Current 401 or access-denied 403 from either transport clears the entire workspace. Origin mismatch preserves drafts.
+
+`POST /api/habits` takes a selected day, optional detail ID and optional change in JSON. [Habit API](../lib/habit-api.ts) validates the request, uses the owner session for `save_habit` if needed and reads `habit_day` in one SQL statement. A read failure after commit can be retried with the same change UUID. A conflict refreshes data and leaves the editor for reconciliation. [Habit rules](../lib/habits.ts) validate the projection and compute date-specific statuses and ratios.
+
+Daily reads return definitions, relevant schedule versions and one date of logs. Detail includes the selected month and week for one habit, corrections for the inspected day and two lifetime streak totals. SQL expands elapsed schedule intervals for this aggregate only; no future materialization. Definition count, lifetime compute and one day's correction count can grow. Measure on staging before expanding analytics.
+
+Development uses [separate IndexedDB storage](../lib/local-habits.ts) `lifeos-habits` v1. A readwrite transaction covers receipts, definitions with inline rules, logs and corrections. One readonly snapshot reads the day's index plus the inspected habit's history for a local streak calculation. The task v3 store stays untouched. Cloud errors never cause a switch to preview.
 
 ## Request lifecycle and responsibilities
 

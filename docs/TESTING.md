@@ -55,6 +55,18 @@ One-off PGlite `EXPLAIN ANALYZE` with 3,000 synthetic completed tasks under the 
 
 Set `LIFEOS_SCREENSHOTS` to an absolute directory outside the repository before `npm run e2e` to save nine synthetic screens at 360, 390, 768 and 1440 CSS px. The reflow test checks horizontal overflow, filter wrapping and mobile row/navigation targets. Inspect readability, modal scrolling, timing and touch on hardware as well.
 
+### Phase 4 local verification
+
+Baseline `b2f4605` on Windows, Node 26.15.1: lint, typecheck, build, 32 Node and 15 Chromium tests passed; zero failures and skips. Application settings were overridden with loopback and synthetic values for builds and browser checks.
+
+Final local run: lint, standalone typecheck and production build passed. **42 Node + 20 Chromium = 62 passed, 0 failed, 0 skipped.** All 47 prior cases remain. The access fixture isolates the new habit request and checks its origin and private responses. The task refresh regression exposed competing status announcements; task and habit retries now refresh their own source. The global refresh still requests both visible sources. Visual checks produced 44 habit screenshots across four widths, including both themes. Corrected narrow row overflow, progress bar styling and tablet statistics layout.
+
+[Habit tests](../tests/habits.test.mjs) exercise date rules, quantities, missing outcomes, eligibility, historical changes, the private API, both upgrade paths, RLS, revoked writes, receipt collisions, version conflicts, correction rollback and SQL versus preview streaks. PGlite uses one connection and a stub identity. [Browser flows](../tests/habits.spec.ts) use isolated IndexedDB. [Access checks](../tests/access.spec.ts) use the built loopback shell with mocked authenticated projections for failures, retry and session loss. Set `LIFEOS_SCREENSHOTS` outside Git for synthetic habit captures at 360, 390, 768 and 1440px. Inspect both themes, the calendar symbols and legend, keyboard focus, dialog scrolling, routine grouping, progress, errors and stale content.
+
+One-off local PGlite sample: 24 synthetic daily habits × 365 days (8,760 logs), every ninth day unsuccessful. Six authenticated reads per view, including Zod validation and JSON conversion in the client driver. Day: 24 logs, 9,041 serialized bytes, 5.9–23.6 ms. Detail: 50 logs including the selected day for all habits, 11,858 bytes, 9.0–11.7 ms. `EXPLAIN ANALYZE` of the individual day and per-habit 31-day lookups used `habit_logs_by_day` and `habit_logs_pkey` respectively. These measurements exclude hosting, network and rendering.
+
+Before release, [rehearse the migration](DATABASE.md#phase-4-upgrade-order) and recovery. In authorized staging verify the real gateway and roles, grant denial, simultaneous edits on separate connections, lost-response replay, expiry during logging, resume at IST midnight, historical correction after a target change, retired history and unchanged task progress. Check TalkBack, Windows keyboard and zoom, native numeric input and reachability on actual hardware.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.

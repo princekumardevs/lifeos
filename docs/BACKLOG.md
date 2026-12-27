@@ -40,8 +40,9 @@ Phase 1 closed **UI-001** (owner selected Obsidian) and **UI-002** (responsive s
 
 | ID | Title | Priority | Module | Status | Description and user value | Dependencies | Acceptance criteria |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HAB-001 | Versioned habit schedules | P1 | Habits | Planned | Define routines and log today's action quickly while preserving prior expectations. | Date rules, schedule storage | Check an occurrence in one tap; editing a schedule changes only the intended period. |
-| HAB-002 | Corrections and consistency | P1 | Habits | Planned | Explain streaks, rest, excuses and missing logs so feedback is fair. | HAB-001 | Correct a prior log and reconcile streak and consistency. Rest days never incur penalties. |
+| HAB-001 | Versioned habit schedules | P1 | Habits | Completed locally | Four types, daily/weekday rules, routines, Today controls and retirement. | Forward migration, hosted acceptance pending | Check an occurrence in one tap; editing a schedule changes only the intended period. |
+| HAB-002 | Corrections and consistency | P1 | Habits | Completed locally | Dated correction history, streaks, weekly/monthly counts and heatmap. | HAB-001, hosted acceptance pending | Correct a prior log and reconcile streak and consistency. Rest days never incur penalties. |
+| HAB-003 | Advanced schedules and review | P2 | Habits | Deferred | Weekly quotas, other frequency rules and habit summaries in task Daily review. | Define quota and correction semantics first | Reconcile partial periods without changing prior expectations. |
 | GOL-001 | Measurable goals and milestones | P1 | Goals | Planned | Link targets to habits and tasks so the next step is visible. | Task IDs, HAB-001 for habit links | Progress reconciles to dated entries and units; a milestone exposes a next action. |
 | GOL-002 | Year-selectable vision board | P2 | Goals | Planned | Keep long-term goals visible across years. | GOL-001 | Switch years without data loss or seeded examples; linked goals retain original IDs. |
 | JRN-001 | Private journal and timeline | P2 | Journal | Planned | Preserve reflections, decisions and milestones with deliberate disclosure. | REL-005, privacy controls | Backdated entries appear on the correct date and are excluded from external AI by default. |
