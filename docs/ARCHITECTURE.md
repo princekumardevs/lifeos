@@ -1,0 +1,136 @@
+# Architecture
+
+LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. The current domain is tasks. Preserve the single deployment as domains grow. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
+
+## Current system
+
+```mermaid
+flowchart LR
+  U["Android or Windows browser"] --> P["Next.js App Router /"]
+  P --> C["React planner and sync controller"]
+  C -->|Configured| R["Route Handlers"]
+  C -->|Unconfigured development only| L["IndexedDB preview"]
+  R --> S["Server Supabase client"]
+  S --> A["Supabase Auth"]
+  A <-->|OAuth via browser| G["Google identity"]
+  S --> D["Supabase Data API"]
+  D -->|SELECT with RLS| T["PostgreSQL tasks"]
+  D -->|RPC| F["Owner and save functions"]
+  F --> T
+  F --> V["Private owner and receipts"]
+```
+
+The browser follows OAuth redirects. The planner makes same-origin task requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
+
+### Technology inventory
+
+| Layer | In use | Boundary |
+| --- | --- | --- |
+| UI | Next.js 16 App Router, React 19, Tailwind CSS 4, custom CSS, Lucide React | Dynamic root page and client workspace with the [Obsidian design system](DESIGN_SYSTEM.md). |
+| Contracts | Strict TypeScript, Zod 4 | Shared task, write, cursor and response shapes. |
+| Data | `@supabase/ssr`, `@supabase/supabase-js`, Supabase Auth, PostgreSQL, RLS, SQL migrations | Cookie-backed user client; database RPC for writes. No ORM. |
+| Preview | Browser IndexedDB | Independent development data only. |
+| Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
+
+See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need. No service worker or PWA installation flow exists.
+
+## Request lifecycle and responsibilities
+
+| Entry point | Current responsibility |
+| --- | --- |
+| [Root page](../app/page.tsx), [layout](../app/layout.tsx) | Force dynamic rendering at `/`, select mode, map sign-in notices and set robots metadata. No task payload in the initial page. |
+| [Identity](../app/identity.tsx) | Shared access screen, mark and theme switch. The layout reads the one-year `lifeos-theme` cookie for first paint; only `light` overrides dark. This preference confers no access. |
+| [Planner](../app/planner.tsx), [task list](../app/task-list.tsx) | Render one responsive workspace, filters, sync and access states. Group already-sorted rows; memoize unchanged rows across clock ticks. |
+| [Editor](../app/task-editor.tsx) | Native modal dialog with in-memory form fields, validation, discard confirmation, save recovery and focus restoration. |
+| [Planner hook](../app/use-planner.ts), [sync](../lib/sync.ts) | Manage lifecycle, clock, request ordering, retries and state transitions. |
+| [Task rules](../lib/tasks.ts) | Contracts, date semantics, view predicates and active sorting. Keep these rules independent of React and transport. |
+| [Server helpers](../lib/server.ts), [access](../lib/access.ts) | Configuration presence, SSR client and cookie adapter, authorization, error mapping and private headers. |
+| [Task route](../app/api/tasks/route.ts), [task API](../lib/task-api.ts) | Guard the HTTP boundary, authorize, validate, read pages or call the mutation function. |
+| [Preview adapter](../lib/local.ts) | Substitute an IndexedDB transaction for the network request in local mode. |
+
+1. On `GET /`, `ready` requires all four [server settings](../README.md). If incomplete in development, select preview. Outside development, show setup incomplete. Configured mode always uses cloud requests, including on a developer laptop.
+2. The client opens in loading state. On visible mount the hook sets the clock and asks the controller to load. Authenticated access is determined by the API. A page shell alone grants no access.
+3. The controller validates the returned snapshot before rendering. For active tasks it filters the chosen view and sorts by deadline date, deadline time, plan date, plan time, then ID, with absent dates/times last within each group. Completed items retain server order.
+
+### Authentication
+
+`POST /auth` checks readiness and exact `Origin`. [Sign-in](../app/auth/route.ts) starts Google OAuth via Supabase, using the app callback. Google redirects to Supabase, which redirects to [GET /auth/callback](../app/auth/callback/route.ts). The handler exchanges the PKCE code for a session, verifies `getUser()`, Google provider, confirmed owner email and `life_owner()`, then redirects with 303. Access denial at callback triggers local sign-out. Failure redirects use fixed notices. Posting a `logout` field signs out the local session.
+
+Each task request creates a server client using the request cookie jar. The adapter writes refreshed cookies when supplied by Supabase. Both reads and writes repeat authorization. The database independently enforces UUID ownership. [Security](SECURITY.md) covers the different guarantees at each layer.
+
+### Database access and pagination
+
+- `GET /api/tasks` launches two independent reads in parallel. Active rows use `done=false`, ascending immutable `id`, `id > last`, requests of up to 1,000 and exact remaining counts. Short pages can still have successors. Missing counts, impossible count/page combinations or a non-advancing active cursor fail explicitly.
+- Completed rows use `done=true`, descending `(updated_at, id)`, up to 30 per page. `GET /api/tasks?updated_at=…&id=…` validates the cursor and reads strictly older tuples. Keep PostgreSQL timestamp precision. Completed history is ordered by **update**, so editing a completed task can move it.
+- Full responses contain `active`, `completed`, `next`; cursor reads return `completed`, `next`. Task fields exclude owner and audit timestamps. A duplicate across active and recent results raises 503. A concurrent reopen can leave an ID in neither result ([REL-001](BACKLOG.md)). A snapshot here describes the response shape; reads share no transaction.
+
+### Task mutation
+
+```mermaid
+sequenceDiagram
+  participant UI as Planner
+  participant Sync as Sync controller
+  participant API as POST /api/tasks
+  participant DB as Supabase
+  UI->>Sync: Submit task with id and version
+  Sync->>API: Send item and request UUID
+  API->>API: Check configuration and origin
+  API->>DB: Verify user and owner
+  API->>API: Validate change
+  API->>DB: save_task(item, request_id)
+  alt Accepted or identical replay
+    DB-->>API: true
+    API->>DB: Read active and recent completed pages
+    API-->>Sync: Snapshot or read failure
+  else Stale edit or request mismatch
+    DB-->>API: SQLSTATE 40001
+    API-->>Sync: 409
+    Sync->>API: Refresh latest tasks
+  end
+  Sync-->>UI: Confirm save or retain authorized draft with feedback
+```
+
+The planner assigns a permanent UUID when it opens a new draft; toggling uses the existing task ID and version. The controller assigns a separate request UUID and reuses it only for an identical pending change. The [database function](DATABASE.md#write-contract) commits the receipt and write together. The subsequent read can fail after commit. An unconfirmed save therefore needs a safe retry. A successful full response replaces loaded history with the first page. A conflict refreshes stored data; the owner reconciles edits manually.
+
+### Synchronization, caching and failure handling
+
+- `focus`, `pageshow` and visible `visibilitychange` update the clock and request a read unless busy or within three seconds of the previous focus request. The 15-second visible timer updates **time only**. Manual refresh can supersede a read. There is no background polling or real-time subscription.
+- The controller aborts superseded reads and checks request identity even when cancellation is ignored. Saves supersede reads and block competing work. Disposal invalidates pending responses. An older-history read appends unseen IDs without advancing **Last sync**. Only a successful full read or save advances it.
+- Cloud fetch uses `cache: "no-store"`; task and auth handlers return private, no-store responses including handled failures and redirects. Current cloud data and drafts live in memory. Keep private responses out of shared caches and any future service worker cache.
+- First-load failure offers retry without a false empty day. A failed refresh keeps the last list and warns that it may be stale. Failed saves can be retried while pending. A genuine access loss unmounts private UI, including drafts, and clears pending state.
+
+| Task HTTP status | Interpretation and handling |
+| --- | --- |
+| 400 | Invalid change or cursor; correct input. |
+| 401 | Missing or invalid session; return to sign-in. |
+| 403 | Denied identity or permission; clear access. A write tagged `X-LifeOS-Error: origin` instead blocks saving while preserving the open workspace. |
+| 409 | Stale edit, duplicate create ID or mismatched replay; refresh and review. |
+| 500 | Unexpected failure or invalid service result; do not assume success. |
+| 503 | Incomplete configuration, upstream unavailability, throttling or detected overlap; check setup or retry. |
+
+### Preview differences
+
+IndexedDB `lifeos-local-v1`, version 2, stores `tasks` and `requests`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no actual completion time. Close blocking old tabs. A read/write transaction checks versions and remembers request IDs as booleans. Preview does not compare replay payloads or exercise cloud authentication, RLS, network limits or server timestamps. Preview and cloud never merge.
+
+## Growth plan
+
+**Proposed structure**, introduced only as modules justify it:
+
+```text
+app/                  pages, layouts, HTTP handlers and composition
+components/ui/        shared interaction primitives and tokens
+modules/
+  tasks/              domain rules, use cases, adapters and task views
+  today/              projections of authorized module data
+  habits/             schedules, occurrences and corrections
+lib/                  genuinely shared access, time and validation utilities
+integrations/         server-only provider adapters
+supabase/migrations/  ordered SQL changes
+tests/                cross-module and browser regressions
+```
+
+Keep each domain responsible for validating and writing its records. Today and analytics read projections with provenance and freshness. Link records by stable identifiers; avoid copying independent editable versions. Google owns identity, Supabase Auth manages app sessions and LifeOS owns planner state. FitTrack remains authoritative for fitness and nutrition. Future adapters should request narrow permissions, normalize provider data and fail independently; see [integrations](INTEGRATIONS.md).
+
+There are no application background jobs today. Add [scheduled or event-driven work](AUTOMATIONS.md) only with replay protection, bounded retries and visible failures. Consider database scheduling or an isolated function for a demonstrated need. Keep deployment and operations small; microservices, Kubernetes and a message broker add no current benefit.
+
+**Measure before scaling.** Track query plans and latency on synthetic growing collections, exact-count cost, bytes per snapshot, client memory, rendering time and receipt volume. The current active loop aggregates everything before returning. Evaluate a consistent read and query-specific indexes, then bounded client pagination if necessary. Preserve access checks, visibility of older active tasks and deterministic cursors. Check current Vercel and Supabase quotas before depending on capacity.

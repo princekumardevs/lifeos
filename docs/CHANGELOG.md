@@ -1,0 +1,46 @@
+# LifeOS changelog
+
+Entries follow project phases and available Git evidence. Phase labels describe work; they do not imply a package release or Git tag. Add meaningful changes under Unreleased, then move them to the applicable delivered phase. Keep outstanding work in the [backlog](BACKLOG.md).
+
+## Unreleased
+
+### Phase 1 — Obsidian planner
+
+- **Added:** owner-selected [Obsidian](DESIGN_SYSTEM.md) tokens, a remembered light option, shared LifeOS identity, Lucide icons, collapsible desktop sidebar, mobile navigation, account menu and reachable capture (UI-001, UI-002).
+- **Changed:** Today identifies due and overdue tasks before remaining plans in the original order. Inbox and All tasks use the same rows. The native modal editor adapts to a phone sheet with field validation, discard confirmation, save recovery and conflict feedback. Access, loading and stale states share the new styling. The idle Next.js development indicator is disabled to keep mobile navigation accessible in preview.
+- **Testing:** [local verification](TESTING.md#phase-1-local-verification) passed lint, typecheck, production build, 23 Node tests and 9 browser tests. Reviewed synthetic phone and laptop captures and checked contrast, focus, reflow and local Web Vitals.
+- **Boundary:** no schema, OAuth, backend, storage migration or deployment changes. REL-001 and the existing hosted and device checks remain open.
+
+### Phase 0.3 — Permanent documentation
+
+- **Added:** linked product, design, architecture, data, testing, privacy, integration, automation, planning and decision documents in the [documentation index](../README.md#documentation-index).
+- **Changed:** Windows setup, operational guidance and agent standards. Preserved both managed Next.js instruction blocks.
+- **Security:** documented existing access boundaries, unverified hosted controls and a proposed independent recovery procedure.
+- **Testing:** verified the document inventory, relative links, source and schema references, managed instructions and Git scope. Application suites and builds were outside this documentation check.
+- **Scope:** documentation only. No runtime fix, schema, configuration, test-suite or deployment change.
+
+## Phase 0.2 — Foundation reliability
+
+Evidence: commit `c14da03`, compared with `a3766c7`. The application was already using versioned writes and mutation receipts. This phase changed the application and verification layers without a SQL migration.
+
+- **Added:** active keyset pagination, separate completed history with an older-page cursor, visible sync time, manual refresh, retry, loading and stale states, and a GitHub Actions CI workflow.
+- **Changed:** saves return fresh task data after the write. A sync controller coordinates focus, reads, saves and late responses. Preview storage upgrades existing records to an indexed format. The task editor and planner lifecycle are separate components.
+- **Fixed:** the old 1,000-row combined read could hide unfinished tasks behind newer completions. Count-aware reads now handle lower page caps. Missed plans remain visible in Today. Deadline sorting and date-only IST rollover have regression coverage. A failed first read no longer presents a successful empty day.
+- **Security:** differentiated missing sessions, denied access, internal failures and unavailable services. Added explicit cookie options, private response headers and a distinct origin error for task saves. Confirmed access loss clears private workspace state.
+- **Testing:** expanded domain, simulated API, sync, in-memory SQL and preview browser coverage. The [historical baseline](TESTING.md#evidence-levels) records prior reported results; it is not a new test run.
+- **Known limitations:** separate reads can temporarily omit a reopened task. The whole active list still travels in one response. Receipts have no expiry. Reload or access loss discards drafts. Production auth, isolation, device checks and recovery remain open.
+
+## Phase 0.1 — Engineering audit
+
+Owner-reported completion of engineering, architecture and reliability review. The available Git history has no separate audit commit or report. The next commit contains reliability improvements. No independent code release or test result is attributed to the audit.
+
+## Phase 0 — Infrastructure
+
+Evidence: initial commit `a3766c7` and owner-reported deployment context.
+
+- **Added:** Next.js App Router, React, TypeScript, Tailwind, IST task planning with Today, Inbox and All, separate plans and deadlines, create/edit/complete/reopen flows, a local IndexedDB preview and Supabase cloud access.
+- **Security:** Google OAuth, verified email and registered owner checks, task RLS, private registration, request receipts, version-checked saves and origin validation.
+- **Testing:** initial Node date validation and PGlite owner/replay checks plus a Playwright capture and reload case.
+- **Known limitations:** initial cloud retrieval capped a combined list at 1,000 rows. The initial application had no reminder delivery or general offline cloud synchronization.
+
+The project is hosted on Vercel with source in GitHub. Local history alone does not establish current hosted settings or a deployment date.

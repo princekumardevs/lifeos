@@ -10,10 +10,11 @@ test.beforeEach(async ({ context, request }) => {
 });
 test("local capture and reload", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText(/Local preview/)).toBeVisible();
+  await expect(page.getByText(/Local preview/).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: /Add task/ }).click();
   await page.getByLabel("Task", { exact: true }).fill("Test planner");
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
   await page.getByLabel("Toggle Test planner").click();
   await expect(page.getByLabel("Toggle Test planner")).toHaveAttribute(
     "aria-pressed",
@@ -64,7 +65,10 @@ test("failed saves retain every form field and retry successfully", async ({ pag
   for (const [name, value] of fields) await expect(page.getByLabel(name, { exact: true })).toHaveValue(value);
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByLabel("Toggle Keep this draft")).toBeVisible();
-  await expect(page.getByText(/Missed plan.*Overdue/)).toBeVisible();
+  const row = page.getByRole("article").filter({ hasText: "Keep this draft" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Missed plan");
+  await expect(row).toContainText("Overdue");
 });
 
 test("two tabs keep the winning edit and preserve the conflicting draft", async ({ page, context }) => {
@@ -106,11 +110,12 @@ test("previous preview tasks survive upgrade and completed history loads in page
     db.onsuccess = () => { db.result.close(); resolve(); };
   }));
   await page.goto("/");
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "All tasks", exact: true }).click();
   await expect(page.getByLabel("Toggle Record 0", { exact: true })).toBeVisible();
-  await expect(page.locator("section article")).toHaveCount(30);
+  const history = page.getByRole("region", { name: "Completed" }).getByRole("article");
+  await expect(history).toHaveCount(30);
   await page.getByRole("button", { name: "Load older completed tasks" }).click();
-  await expect(page.locator("section article")).toHaveCount(35);
+  await expect(history).toHaveCount(35);
   await expect(page.getByRole("button", { name: "Load older completed tasks" })).toHaveCount(0);
 });
 
@@ -128,4 +133,86 @@ test("resuming across IST midnight updates missed plans and date-only deadlines"
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(entry).toContainText("Missed plan");
   await expect(entry).toContainText("Overdue");
+});
+
+test("theme persists and collapsed navigation stays usable across screen sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: /switch to light mode/i }).click();
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  const inbox = page.getByRole("button", { name: "Inbox", exact: true });
+  await inbox.press("Enter");
+  await expect(inbox).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/No unplanned tasks/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(inbox.getByText("Inbox")).toBeVisible();
+  await page.getByRole("button", { name: /switch to dark mode/i }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByLabel("Plan date")).toHaveValue("");
+  const title = "x".repeat(120);
+  await page.getByLabel("Task", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Save" }).click();
+  const toggle = page.getByRole("button", { name: `Toggle ${title}` });
+  await expect(toggle).toBeVisible();
+  await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible();
+  expect(await html.evaluate((el) => el.scrollWidth)).toBe(320);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
+test("keyboard capture validates in the sheet, protects edits and restores focus", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add task" });
+  await add.press("Enter");
+  const editor = page.getByRole("dialog", { name: "Add task" });
+  const title = editor.getByLabel("Task", { exact: true });
+  await expect(title).toBeFocused();
+  await title.fill("Draft");
+  await editor.getByLabel("Deadline time").fill("12:00");
+  await page.setViewportSize({ width: 360, height: 340 });
+  const save = editor.getByRole("button", { name: "Save" });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText("deadline date");
+  await expect(editor.getByLabel("Deadline date", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await editor.getByRole("button", { name: "Keep editing" }).click();
+  await expect(title).toHaveValue("Draft");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await editor.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
+test("a failed refresh keeps the previous task and announces stale data until retry", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByLabel("Task", { exact: true }).fill("Still here");
+  await page.getByRole("button", { name: "Save" }).click();
+  const task = page.getByLabel("Toggle Still here");
+  await expect(task).toBeVisible();
+  await page.evaluate(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = () => {
+      indexedDB.open = open;
+      throw new Error("Storage temporarily unavailable");
+    };
+  });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("status")).toContainText("May be out of date");
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Unable to refresh");
+  await expect(task).toBeVisible();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Last sync");
 });

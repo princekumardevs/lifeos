@@ -1,0 +1,282 @@
+# LifeOS 2027 · Product requirements
+
+## Product and owner
+
+LifeOS is a private personal operating system for one owner. The first major milestone is 2027. The product should remain useful through changes in studies, work, health and finances over many years. All years must work automatically.
+
+The owner moves between an Android smartphone for quick actions and a Windows laptop for planning, study and development. Current interests include engineering education, placements, software projects, training and personal finance. These inform requirements; they are not records to create. Defaults are Asia/Kolkata, INR and a Monday week start. The planner currently uses IST; currency and week preferences belong to future features.
+
+**Current release:** the [deployed application](../README.md) implements a private task planner with Google sign-in and owner-only cloud access. It has Today, Inbox and All task views. Development also supports a separate local preview. Each module's **Status** line describes actual availability; its requirements and acceptance criteria describe the target.
+
+## Problems and outcomes
+
+| Responsibility | Problem to solve | Desired outcome |
+| --- | --- | --- |
+| Capture | Ideas and commitments arrive while the owner is busy. | Record the minimum immediately and organize later. |
+| Organize | Deadlines, plans and references are scattered across tools. | Link to a single authoritative record of each fact. |
+| Execute | A long list hides what matters now. | See what needs attention and complete common actions in one tap. |
+| Analyze | Counts can hide missed plans, inconsistent habits and weak retention. | Review historical outcomes with source, period and missing data visible. |
+| Automate | Re-entering information and checking for changes consume time. | Delegate predictable work with consent, review and recovery. |
+
+### Success criteria
+
+These are targets to measure on representative devices and synthetic or owner-approved workflows. No usability or performance result is implied.
+
+- Time a simple capture from the open app to confirmed save: **under ten seconds** with only title or text required. Check on Android and with a desktop keyboard.
+- Time routine capture, organization and review over a representative week: **under five minutes of daily maintenance**, excluding execution of the activities themselves. Completing a common item takes one tap.
+- From Today, the owner can identify urgent commitments, the next action, today's schedule and neglected work without visiting every module. Remove widgets that do not change a decision.
+- Reschedule, retry, interrupt and resume work across devices without a silent deadline change, duplicate action or discarded unfinished item. Verify owner isolation, recoverability and export completeness before relying on sensitive records.
+- A manual path remains usable when AI or an optional integration is unavailable. Target zero recurring infrastructure cost initially; recheck actual costs and quotas before expanding.
+
+### Non-functional requirements
+
+- **Integrity:** stable identifiers, validated writes, explicit conflicts, deterministic pagination and calculations, recoverable history and visible sync state. Store instants in UTC, dates as dates and imported source timezones separately. Keep one authority per data type.
+- **Privacy:** one owner, least privilege, isolated environments and exportable owner data. Minimize retention of auxiliary copies. Respect per-module authorization throughout search, notifications, backups and AI. See [security](SECURITY.md).
+- **Usability:** Android-first responsive UI, excellent desktop keyboard use, WCAG 2.2 AA target, concise feedback and purposeful defaults. Avoid duplicate entry, setup friction and decorative statistics. See [design and performance targets](DESIGN_SYSTEM.md).
+- **Longevity:** one developer should understand, test and deploy small changes. Reuse existing applications where appropriate. Add infrastructure only when a measured need warrants it. Keep core actions independent of AI and optional providers.
+
+### Representative journeys
+
+1. **Today, available:** capture a registration task on Android with a preparation day and separate deadline. Move the plan on Windows, refresh the phone, confirm the deadline is unchanged and complete the task. If edits compete, reconcile the latest version.
+2. **Morning and evening, planned:** review a deadline and a missed plan, choose three priorities, block time, check a habit and finish with an evening review. A rest day should not count as a miss.
+3. **Opportunity, planned:** review a possible deadline from email against its source. Confirm the date, create one linked event and compare a later amendment before accepting it.
+4. **Long-term review, planned:** inspect goal progress, independent learning results and a read-only fitness summary. Open source entries, correct a log, export a period and see which days lack evidence.
+
+## Priority and scope
+
+| Product priority | Meaning | Module index |
+| --- | --- | --- |
+| P0 | Essential for dependable core functionality. | [Today](#1-command-center-and-today), [Tasks](#3-task-management), [Settings and system](#18-settings-and-system) |
+| P1 | Important for regular personal usage. | [Inbox](#2-universal-inbox), [Calendar](#4-calendar-and-planning), [Habits](#5-habits-and-routines), [Goals](#6-goals-and-vision-board), [Career](#8-career-and-placements), [Learning](#9-learning-management) |
+| P2 | Valuable expansion. | [Health](#7-health-and-fitness), [Finance](#10-finance), [Knowledge](#11-knowledge-management), [Journal](#12-journal-and-memories), [Projects](#13-projects-and-developer-hub), [Analytics](#14-analytics-and-reviews), [Focus](#15-focus-and-time-management) |
+| P3 | Optional or experimental. | [Challenges](#16-personal-challenges), [AI assistant](#17-personal-ai-assistant) |
+
+Priority guides release order for the smallest useful capability. Advanced features may ship later. Issue severity describes the impact of an observed fault and is assessed separately. The [roadmap](ROADMAP.md) sequences work; the [backlog](BACKLOG.md) identifies individual deliverables and dependencies.
+
+## Module requirements
+
+### 1. Command Center and Today
+
+**P0 · Status:** the landing view shows the current IST date, today's tasks, missed plans, due/overdue work, recent matching completions, add and refresh. A cross-module dashboard is planned.
+
+**Purpose and workflow.** Answer “What requires my attention?”, “What should I do next?”, “What is happening today?” and “What am I neglecting?” Open a compact daily overview, identify urgent items and important deadlines, select up to three priorities, then act or capture something quickly.
+
+**Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Add a habit checklist, workout summary, learning targets and evening review. Later allow configurable widgets and an optional daily briefing.
+
+**Data and boundaries.** Read dated task, calendar, habit, FitTrack and learning projections with source IDs, completion state and freshness. Store priority selections and layout choices separately. Respect source visibility and keep sensitive details out of summaries by default.
+
+**States and acceptance.** On verified emptiness offer capture. On failure show retry or stale status per source; a failed read must never declare the day clear. At midnight recalculate relevant work without moving plans. An item both overdue and missed appears once with both reasons; opening it reaches the authoritative record. Omit unavailable widgets until useful.
+
+### 2. Universal Inbox
+
+**P1 · Status:** Inbox is a filter for tasks without a plan date. General capture and conversion are planned.
+
+**Purpose and workflow.** Avoid losing an idea while deciding where it belongs. Capture title or text from a reachable mobile input or keyboard shortcut, then categorize, convert, search or archive later.
+
+**Core and expansion.** Support tasks, notes, ideas, bookmarks, career opportunities, questions, expenses, shopping items and learning resources. Start with text and explicit destination selection. Later suggest classifications with optional AI.
+
+**Data and boundaries.** Keep original text, capture time, source, chosen category, processing state and destination ID. Destination modules own converted records. Treat uncategorized content as private; classification must obey the destination's privacy controls.
+
+**States and acceptance.** A clean inbox offers one capture action. Invalid or failed conversion retains the original and explains what is missing. Ambiguous input stays unclassified. Retrying a conversion creates at most one destination record, and the owner can trace it back to the capture.
+
+### 3. Task Management
+
+**P0 · Status:** create, edit, complete and reopen UUID-identified tasks. Today, Inbox and All support active work and recent completions; All pages through older completed items. The current completion timestamp clears on reopen. No durable activity history exists.
+
+**Purpose and workflow.** Keep commitments visible even when plans change. Capture a title, optionally set plan and deadline independently, schedule preparation, complete in one tap or reopen and review.
+
+**Core and expansion.** Add subtasks, priorities, categories, tags, dependencies, estimated and actual duration, links, attachments, reminders, search and filters. Provide Tomorrow, Upcoming, Completed, Overdue, Calendar, Kanban and Archived views alongside existing views. Extend with recurring tasks, occurrence exceptions, templates, bulk actions, activity history, archive and restore.
+
+**Data and boundaries.** Keep a permanent ID, title, intended date/time, external deadline date/time, status, version and completion instants. Preserve historical completion, reopening and rescheduling events needed by reviews. Link tasks to calendar blocks, goals, projects, career and focus sessions. Restrict attachments, titles and reminder details to authorized surfaces.
+
+**States and acceptance.** Offer add on confirmed empty results; distinguish failed load, stale refresh, save uncertainty and edit conflict. Never silently discard unfinished work. A missed plan can have a future deadline; rescheduling must never silently modify that deadline. A date-only deadline expires at the next local midnight. Reopening must preserve historical evidence once history ships. Reject dependency cycles; changing or skipping one recurrence must leave unrelated occurrences intact. Retries and concurrent edits must not duplicate or overwrite work silently.
+
+### 4. Calendar and Planning
+
+**P1 · Status:** tasks have optional dates and times. Planners, events and Calendar integration are planned.
+
+**Purpose and workflow.** Turn intended work into a feasible schedule. Plan tomorrow or a Monday-based week, place tasks into time blocks, resolve conflicts and inspect daily, weekly or monthly views.
+
+**Core and expansion.** Manage scheduled activities, events, recurring events, reminders and conflict warnings. Provide form and keyboard alternatives for all drag-and-drop scheduling. Later suggest free time and optionally project confirmed events into a dedicated Google Calendar.
+
+**Data and boundaries.** Store event ID, start/end or all-day dates, source timezone, series and exceptions, linked task, provider mapping and sync state. Calendar owns blocks; tasks and career own their deadlines. Minimize external event details.
+
+**States and acceptance.** Offer scheduling on an empty day. Show unsynced changes and retry on provider failure. Preserve all-day values across zones, handle daylight-saving transitions and overlapping blocks, and distinguish moving one occurrence from a series. Moving a task block leaves its deadline intact. Keyboard and touch can reach the same result.
+
+### 5. Habits and Routines
+
+**P1 · Status:** planned.
+
+**Purpose and workflow.** Help the owner build consistency without logging an activity twice. Define a target and schedule, group it into morning or evening routines, log or excuse today's occurrence, then review and correct history.
+
+**Core and expansion.** Support boolean, numeric, duration, frequency, scheduled-day and avoidance habits on daily, weekly or custom schedules. Include groups, planned rest, excused skips and retirement. Add reminders, streaks, consistency percentages, calendar heatmaps and historical analytics.
+
+**Data and boundaries.** Preserve effective-dated schedules, target units, occurrence dates, values, source IDs and corrections. Link Today, goals and optional FitTrack completion signals. Keep health-derived details scoped to authorized habits.
+
+**States and acceptance.** Offer a first habit or show a rest day explicitly. Failed logging stays unconfirmed and retryable. A planned rest day never breaks a streak or lowers consistency; distinguish excused, missing and failed days. Changing a schedule leaves prior expectations intact. A corrected entry recalculates affected results without losing the change history.
+
+### 6. Goals and Vision Board
+
+**P1 · Status:** planned.
+
+**Purpose and workflow.** Turn aspirations into measurable actions. Define a baseline, target, deadline and milestones, link tasks and habits, record progress and review the next step.
+
+**Core and expansion.** Support long-term, annual, quarterly and monthly goals and weekly targets. Include numeric, milestone-based, project, learning, financial and fitness goals. Add dependencies, progress history, reviews and a visual board organized by a selectable year.
+
+**Data and boundaries.** Keep period, unit, progress direction, target, entries, milestone state and source links. Use authorized summaries from finance, learning, projects and FitTrack. Vision imagery and personal objectives remain private.
+
+**States and acceptance.** Offer a blank goal builder. Flag unavailable metrics, invalid units and dependency cycles. Support decreasing targets and avoid dividing by zero. A review can explain each progress value and reveal the next actionable step. Changing the selected year preserves previous goals.
+
+**Synthetic tests only:** 20 strict pull-ups, first clean muscle-up, continuous 5 km run, complete a GenAI curriculum, build an AI SaaS, graduate from engineering college or start a first full-time job. Never seed these into production.
+
+### 7. Health and Fitness
+
+**P2 · Status:** planned. [FitTrack](https://github.com/princekumardevs/fitness-app) remains the authority for fitness and nutrition.
+
+**Purpose and workflow.** Check training alongside daily plans without duplicate logging. View today's scheduled workout, completion, current phase and last successful synchronization; open FitTrack for the original record.
+
+**Core and expansion.** Add body weight and trends, nutrition and protein progress, training consistency, personal records, calisthenics skills, running progress and recovery summaries. Consider sleep, Android Health Connect, digestion, health reminders and treatment tracking later. Medical diagnosis is excluded.
+
+**Data and boundaries.** Use separate credentials and a read-only contract for authorized summaries, units, source dates and freshness. No direct FitTrack database access or duplicate fitness entry. Share only permitted projections with Today, habits, goals and reviews.
+
+**States and acceptance.** Distinguish disconnected, no scheduled workout, missing measurements and service failure. Show dated stale data only while authorized. Missing data never becomes zero or an inferred missed workout. A repeat sync leaves one result per source observation; disconnect stops access without changing FitTrack.
+
+### 8. Career and Placements
+
+**P1 · Status:** planned.
+
+**Purpose and workflow.** Avoid missed placement deadlines and mixed-up company processes. Record a campus or off-campus opportunity, verify eligibility and registration details, plan assessments and interviews, compare offers and follow joining steps.
+
+**Core and expansion.** Maintain companies, roles, CTC, salary breakdown, location, eligibility, registration URLs and deadlines, assessment dates, interview rounds, offers, document checklists, background verification, onboarding and joining dates. Add resume versions, preparation tasks, interview experience journal and references to original communications.
+
+**Stages.** Discovered, Interested, Ignored, Applied, Assessment, Interview, Selected, Rejected, Withdrawn, Offer received, Offer accepted, Background verification, Onboarding and Joined. Preserve dated transitions for each application; allow different paths and multiple parallel companies.
+
+**Data and boundaries.** Link opportunities and applications to tasks, calendar events and restricted documents. Future separately authorized Gmail processing may detect relevant messages, extract structured details and deadlines, identify duplicates and propose amendments. Keep provenance, confidence and review status. Minimize retained mail and protect salary and identity information.
+
+**States and acceptance.** Offer manual entry when empty or disconnected. Show uncertain dates and conflicting amendments for review against the source. A repeated email cannot duplicate an application or event. Only confirmed information creates an event; amendments retain the earlier reference. Never silently accept uncertain deadlines or automatically submit applications.
+
+### 9. Learning Management
+
+**P1 · Status:** planned.
+
+**Purpose and workflow.** Reveal what the owner can recall and solve independently. Choose a roadmap, study a lesson, time a session, record an attempt, schedule revision and reassess without hints.
+
+**Core and expansion.** Organize courses, topics, lessons, goals, resources, notes and assignments. Add project-based learning, study timer, flashcards, spaced repetition, assessments, progress analytics and learning heatmaps. Cover data structures and algorithms (DSA), generative AI, web development, backend engineering, system design, cloud computing, DevOps, computer science fundamentals and communication skills.
+
+**Data and boundaries.** Link sessions, goals, focus time, projects, knowledge notes and tasks. For DSA record problem name, platform, problem URL, difficulty, pattern, attempts, time spent, hints used, mistakes, independent solution status and revision date. Keep assessment results and private notes owner-only.
+
+**States and acceptance.** Offer a first topic; distinguish no assessment from a low score. Preserve interrupted sessions and flag invalid durations. Multiple attempts on the same problem retain their outcomes. Reports separate completion, later retention and independent solutions; a linked timer counts once.
+
+### 10. Finance
+
+**P2 · Status:** planned.
+
+**Purpose and workflow.** Understand where money goes and what is available for future purchases. Add accounts, categorize income and expenses, transfer between owned accounts, reconcile a statement and review monthly spending.
+
+**Core and expansion.** Support budgets, recurring transactions, subscriptions, savings goals, emergency fund, salary breakdown, purchase planning and CSV statement imports. Later track investments, net worth and financial reports.
+
+**Data and boundaries.** Store amounts in integer paise or equivalent exact fixed precision, currency, dates, category, account, linked transfer legs and import provenance. Share selected aggregates with goals and reviews. Never store banking passwords, PINs or OTPs. Minimize statement retention.
+
+**States and acceptance.** Distinguish an unconfigured account from a verified zero balance. Preview imports and flag malformed, ambiguous or duplicate rows before confirmation. Reimporting the same statement adds no duplicates. Two legitimate same-value purchases can be distinguished. Owned transfers affect account balances without increasing income or expense totals.
+
+### 11. Knowledge Management
+
+**P2 · Status:** planned.
+
+**Purpose and workflow.** Recover useful information and its origin. Save a Markdown note, bookmark, document, PDF, idea or code snippet; collect, tag, link, search and revisit it.
+
+**Core and expansion.** Manage resources, linked notes, collections and version history. Start search with PostgreSQL full-text search. Evaluate semantic search only for demonstrated retrieval gaps, then pgvector and retrieval-augmented generation, then optional cross-document AI assistance.
+
+**Data and boundaries.** Keep content, revisions, source URLs, authorship where known, file references, tags and links to Inbox, learning and projects. Authorize every search result, derived index and source excerpt. Treat uploaded text as untrusted.
+
+**States and acceptance.** Distinguish an empty library from no matches or an indexing error. A failed import leaves existing revisions available. Broken links retain provenance. Search opens the right version and source; inaccessible material cannot appear in snippets or AI context.
+
+### 12. Journal and Memories
+
+**P2 · Status:** planned.
+
+**Purpose and workflow.** Preserve personal context that metrics miss. Record a daily journal entry, mood, reflection, achievement, lesson or problem, then revisit decisions and important milestones on a private timeline.
+
+**Core and expansion.** Include a decision journal, weekly reflections, monthly reviews, annual reflections, private memories and future letters. Link selected entries to goals or review periods by choice.
+
+**Data and boundaries.** Preserve entry date, written and edited instants, text, optional mood, milestone links, visibility and future reveal date. Exclude journal information from external AI processing by default. Suppress private excerpts in general notifications and unrelated views.
+
+**States and acceptance.** A blank day offers a prompt without inventing a mood. A failed save clearly indicates unsaved content while access remains valid. Backdated entries appear on their intended day and letters respect reveal dates. A review can omit journal content completely, including from provider requests.
+
+### 13. Projects and Developer Hub
+
+**P2 · Status:** planned.
+
+**Purpose and workflow.** Keep personal projects moving without maintaining two issue trackers. Record a project idea, repository link, lightweight roadmap and next development task. Review releases and problems.
+
+**Core and expansion.** Track features, bugs and release history through references where GitHub already owns them. Consider read-only GitHub integration, deployment status, API usage costs and website uptime after manual tracking proves useful.
+
+**Data and boundaries.** Keep project IDs, milestones, URLs, external IDs, source updates and linked tasks, learning goals and costs. Protect private repository metadata and credentials. GitHub remains authoritative for its issues and releases.
+
+**States and acceptance.** Allow a project without a repository. Show a disconnected or stale status if provider access fails. Handle renamed repositories and repeated syncs without duplicate issues. The owner can find the next task and follow an external reference with integration disabled.
+
+### 14. Analytics and Reviews
+
+**P2 · Status:** planned. Current completed-task pages are a view of stored rows only.
+
+**Purpose and workflow.** Turn historical evidence into decisions. Review daily, weekly, monthly, quarterly and annual periods, inspect a trend, open its sources and record the next adjustment.
+
+**Core and expansion.** Provide habit analytics, goal progress, learning analytics, productivity trends and historical comparisons. Later add Year in Pixels, activity heatmaps, cross-module correlations, a life timeline and Annual Wrapped. Wrapped should include yearly achievements, completed goals, milestones, workouts, learning hours, completed projects, financial progress and personal records where available.
+
+**Data and boundaries.** Depend on preserved event history, units, versioned schedules, reporting zone and source coverage. Respect module permissions in aggregates and drill-downs. Keep sensitive categories optional in summaries and exports.
+
+**States and acceptance.** Mark missing periods and unavailable sources. Never fabricate history, assume zero for absent data or present correlation as causation. Handle partial years and corrected entries. A metric reconciles to dated evidence and a documented calculation; excluded records remain excluded on regeneration.
+
+### 15. Focus and Time Management
+
+**P2 · Status:** planned.
+
+**Purpose and workflow.** Protect uninterrupted work and understand actual effort. Start a Pomodoro or custom focus session, link a task or study activity, pause, resume and finish with a break reminder.
+
+**Core and expansion.** Start with a focus timer and time tracking, then add configurable break cycles and deep work analytics.
+
+**Data and boundaries.** Persist start, pause, resume and finish timestamps, duration target and optional task or learning ID. Keep titles out of public notification previews. Share one session record across linked modules.
+
+**States and acceptance.** An idle timer offers start. A failed persistence attempt must warn before relying on recovery. Refresh or background suspension reconstructs elapsed time from persisted timestamps. Detect conflicting starts or clock anomalies; reconcile without double-counting study or work.
+
+### 16. Personal Challenges
+
+**P3 · Status:** planned.
+
+**Purpose and workflow.** Try a time-limited commitment with a meaningful outcome. Define custom rules and a start and end date, follow a challenge calendar, review progress and read a final report.
+
+**Core and expansion.** Keep completion history and allow optional achievements. Reuse linked habit and goal results. Gamification is opt-in; avoid arbitrary scores that reward point collection.
+
+**Data and boundaries.** Preserve date range, rule version, eligible evidence and outcome. Inherit the privacy of linked logs. No public leaderboard is needed.
+
+**States and acceptance.** Offer a first challenge. Reject reversed dates and ambiguous rules; show missing evidence as unresolved. A correction can explain a changed outcome. Turning off achievements leaves the calendar, completion history and final report intact.
+
+### 17. Personal AI Assistant
+
+**P3 · Status:** planned. No assistant is required to use the planner.
+
+**Purpose and workflow.** Reduce repetitive interpretation. Ask for a natural-language task or structured quick log, inspect the proposed fields and approve consequential changes. Ask a factual question and open its sources.
+
+**Core and expansion.** Begin with optional proposals. Later consider daily briefings, weekly insights, intelligent planning, knowledge retrieval, authorized personal memory, document question answering, context-aware recommendations, cross-module analysis and voice interaction.
+
+**Data and boundaries.** Use only authorized context, source references, module-level permissions, proposed actions and cost limits. Deterministic code calculates dates, totals and progress. Domain records remain authoritative. Never transmit sensitive information without appropriate authorization and provider terms.
+
+**States and acceptance.** Missing sources produce an explicit unknown. Disable assistance cleanly on provider failure or budget exhaustion. Untrusted document instructions cannot trigger actions. Factual claims link to evidence, consequential changes require a preview and confirmation, and all core workflows work with AI off.
+
+### 18. Settings and System
+
+**P0 · Status:** sign-in, local-session sign-out, a visible sync status and fixed IST behavior exist. A settings center, exports and system management are planned.
+
+**Purpose and workflow.** Let the owner inspect access, control interruptions, adapt preferences and retrieve information. Review system health, change a preference, disconnect a service or request an export.
+
+**Core and expansion.** Include profile, appearance, module preferences, widget customization, notifications, timezone, currency, week start, connected accounts, integration status, data export, backup status, privacy controls and session management. Add application information and storage management.
+
+**Data and boundaries.** Keep typed preferences, consent records, session references, last successful operations and export metadata. Use conservative defaults. Require owner authorization for every operation and stronger confirmation for sensitive changes. Never expose provider secrets.
+
+**States and acceptance.** Start with useful defaults and no required connections. Distinguish unknown health from a successful check. A failed preference change preserves the prior setting. Changing timezone keeps date-only deadlines stable. Disconnect stops future access; exported records reconcile to authorized sources and omit credentials.
+
+## Scope limits and long-term direction
+
+Exclude public signup, team workspaces, enterprise administration, a duplicate FitTrack logger, bank credential storage, medical diagnosis, automatic job applications and autonomous consequential decisions. PWA capabilities and any native bridge require their own verification. No deadline delivery guarantee exists today.
+
+Build one useful daily loop first. Extend it with evidence-preserving histories, then reviews and carefully bounded automation. A feature earns a place when it solves a recurring problem for this owner and fits the maintenance and cost budget. Revisit deferred work using observed friction and the [decision record](DECISIONS.md).
