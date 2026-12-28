@@ -26,7 +26,7 @@ function validRule(kind: string, r: Rule) {
   return measured(kind) ? r.target !== null && !!r.unit && (kind !== "duration" || r.unit === "min")
     : r.target === null && r.unit === null;
 }
-const habit = z.strictObject({
+export const habit = z.strictObject({
   ...base, ...metadata, retired: date.nullable(), rules: z.array(schedule).min(1),
 }).refine(h => h.version > 0 && h.rules.every((r, i) => validRule(h.kind, r) &&
   r.effective >= h.start && (!i || r.effective > h.rules[i - 1].effective)));
@@ -39,7 +39,7 @@ export type Outcome = Pick<HabitLog, "result" | "value">;
 function validOutcome(o: { result: string; value: number | null }) {
   return (o.result === "amount") === (o.value !== null);
 }
-const log = z.strictObject({ ...base, day: date, ...outcome }).refine(validOutcome);
+export const log = z.strictObject({ ...base, day: date, ...outcome }).refine(validOutcome);
 const correction = log.safeExtend({ corrected: z.iso.datetime({ offset: true }) });
 export type HabitLog = z.infer<typeof log>;
 export const habitItem = z.discriminatedUnion("action", [

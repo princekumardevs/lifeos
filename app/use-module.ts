@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequestFailure } from "../lib/access";
 
-export async function cloudModule(path: "/api/habits" | "/api/goals", body: unknown, signal: AbortSignal): Promise<unknown> {
+export async function cloudModule(path: "/api/habits" | "/api/goals" | "/api/journal", body: unknown, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(path, {
     method: "POST", cache: "no-store", signal,
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -11,7 +11,7 @@ export async function cloudModule(path: "/api/habits" | "/api/goals", body: unkn
 }
 
 export function useModule<Item, Snapshot>(
-  name: "Habit" | "Goal", visible: boolean, loseAccess: (code: 401 | 403) => void,
+  name: "Habit" | "Goal" | "Journal", visible: boolean, loseAccess: (code: 401 | 403) => void,
   load: (change: { request: string; item: Item } | undefined, signal: AbortSignal) => Promise<Snapshot>,
 ) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -57,13 +57,14 @@ export function useModule<Item, Snapshot>(
         setConflict(code === 409);
         setSaveError(code === 409 ? `${name} changed. Close and review the latest version before reapplying.`
           : origin ? "Save blocked. Check the configured LifeOS address."
-          : code === 400 ? `Check the ${name.toLowerCase()}, date and value.`
+          : code === 400 ? (name === "Journal"
+            ? "Check the journal date, type and text." : `Check the ${name.toLowerCase()}, date and value.`)
           : `${name} save not confirmed. Check your connection or browser storage.`);
         if (code === 409) {
           writing.current = false;
           void request();
         }
-      } else setError(`Couldn’t refresh ${name.toLowerCase()}s. Check your connection or browser storage.`);
+      } else setError(`Couldn’t refresh ${name === "Journal" ? "journal" : `${name.toLowerCase()}s`}. Check your connection or browser storage.`);
       return false;
     } finally {
       if (active.current === controller) {

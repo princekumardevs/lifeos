@@ -4,6 +4,19 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 6.1 — Journal reliability · local
+
+- Corrected the unapplied Phase 6 migration and local preview. Live and explicitly refreshed reviews retain milestone completions after archive and before the goal's planned start. Archived steps remain ineligible as next actions. Frozen evidence and prior revisions stay intact.
+- Each SQL evidence capture uses one statement snapshot and timestamp. [Database contract](DATABASE.md#journal-and-review-contract) · [Local checks](TESTING.md#phase-61-local-verification).
+
+### Phase 6 — Journal and reviews · local
+
+- **JRN-001:** private entries with fixed date/type, optional title and mood, append-only revisions, reversible archive, opt-in personal timeline, body-only search, filters, cursor paging, lazy metadata/content export and Today links that never copy journal text.
+- **REV-001 (scoped):** Morning, Day, Week, Month, Quarter and Year reflections with IST period starts, canonical prompts, Morning without evidence, frozen task/habit/goal snapshots on Day–Year reviews, explicit Refresh evidence revisions and combined consistency.
+- **Security:** `POST /api/journal` requires the owner and exact origin with private no-store responses; search terms and writing stay in POST bodies; RLS, revoked direct writes and owner-filtered invoker functions; export excludes content unless explicitly selected; session loss clears the workspace and open draft.
+- **Local evidence:** [verification](TESTING.md#phase-6-local-verification) passed lint, typecheck, build, 58 Node tests and 29 Chromium tests, including all previous cases. Reviewed synthetic journal captures across four widths and the light-theme export.
+- **Upgrade:** [202612270004_journal_reviews.sql](DATABASE.md#phase-6-upgrade-order) after Phase 5 and before the app. No dependency or environment changes. Hosted acceptance, production migration and physical-device checks remain open. Future letters, media, external AI, sharing, notifications, Annual Wrapped and cross-module correlation remain out of scope.
+
 ### Phase 5 — Goals and vision board · local
 
 - **GOL-001:** measurable goals, dated corrections, milestone history, source links, filters, individual review, archiving and Today milestones.

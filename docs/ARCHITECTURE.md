@@ -1,6 +1,6 @@
 # Architecture
 
-LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. Tasks, habits and goals share the workspace and authentication. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
+LifeOS is a **modular monolith**: one Next.js application with a server boundary for private requests, a React planner and one application database in Supabase. Tasks, habits, goals, journal and reviews share the workspace and authentication. [Decisions](DECISIONS.md) explains the trade-offs; [database](DATABASE.md) defines storage and [security](SECURITY.md) defines trust boundaries.
 
 ## Current system
 
@@ -19,17 +19,18 @@ flowchart LR
   F --> T
   F --> H["Habits, rules, logs and corrections"]
   F --> B["Goals, milestones, observations, links and year statements"]
+  F --> J["Journal entries, revisions and review evidence"]
   F --> V["Private owner and receipts"]
 ```
 
-The browser follows OAuth redirects. The planner makes same-origin task, habit and goal requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
+The browser follows OAuth redirects. The planner makes same-origin task, habit, goal and journal requests; the Supabase client runs in Route Handlers. The diagram shows logical calls. React runs in the browser after hydration; Vercel hosts the Next.js app. GitHub Actions verifies repository changes independently of the hosting platform. Hosting settings, environment contents and live schema cannot be inferred from a successful build.
 
 ### Technology inventory
 
 | Layer | In use | Boundary |
 | --- | --- | --- |
 | UI | Next.js 16 App Router, React 19, Tailwind CSS 4, custom CSS, Lucide React | Dynamic root page and client workspace with the [Obsidian design system](DESIGN_SYSTEM.md). |
-| Contracts | Strict TypeScript, Zod 4 | Shared task, write, cursor and response shapes. |
+| Contracts | Strict TypeScript, Zod 4 | Shared task, habit, goal, journal, review, write, cursor and response shapes. |
 | Data | `@supabase/ssr`, `@supabase/supabase-js`, Supabase Auth, PostgreSQL, RLS, SQL migrations | Cookie-backed user client; database RPC for writes. No ORM. |
 | Preview | Browser IndexedDB | Independent development data only. |
 | Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
@@ -41,6 +42,18 @@ See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScrip
 [Goals](../app/goals.tsx) and Today use [goal state](../app/use-goals.ts) inside the authenticated workspace. Goals and habits share [request handling](../app/use-module.ts) for superseded reads, resume, retries, conflicts and access loss, with independent state. [POST /api/goals](../lib/goal-api.ts) accepts `{}` or a change, calls `save_goal` for writes and validates `goal_snapshot`. The snapshot includes goals, all evidence and revisions, linked tasks and vision statements. Goal filters, charts, board years and progress use [pure rules](../lib/goals.ts) locally. One response must fit memory and hosting limits, including on Today. See REL-008.
 
 Task options use active and paged completed rows; linked tasks are returned even beyond those pages. Prefer the higher source version. Habit information comes from the current habit read and can fail independently. Open the existing task editor or habit history by ID. No source completion updates goal evidence. [Preview](../lib/local-goals.ts) uses `lifeos-goals` v1 with transactional records and receipts. It reads stable source IDs from the original stores separately; there is no cross-database transaction or source deletion.
+
+## Journal, reviews and personal timeline
+
+[Journal](../app/journal.tsx) and the compact Today journal links use [workspace state](../app/use-journal-workspace.ts) and [useJournal](../app/use-journal.ts). [POST /api/journal](../lib/journal-api.ts) authorizes the owner, validates a list, entry, review or export query plus an optional change, calls `save_journal` for writes and reads one `read_journal` result. [Journal rules](../lib/journal.ts) define strict item, query, request and result schemas and reject snapshots that do not match the request; [review rules](../lib/reviews.ts) define periods, prompts, IST ranges, evidence summaries and combined consistency.
+
+`useJournalWorkspace` owns tab, filters, entry/review selection and export state. Entries list non-review records using a date range, type, archived flag, search term and `(day,id)` cursor; SQL returns at most 21 rows and the first 20 render with a look-ahead for more. Search stays in the POST body. Entry detail can show any saved revision; editing locks date and type and appends prior versions. Timeline lists only entries explicitly flagged for it. Today links open entries, morning reflection or evening review without copying journal text into Today or task review summaries.
+
+A review's day is its IST period start (Monday week, calendar month, quarter, year; a single day for Day and Morning). Morning has three private prompts and stores no evidence. Day has four prompts and Week through Year one; saving a new review captures the current evidence snapshot, editing writing keeps the stored snapshot, and Refresh evidence (`capture: true`) appends a revision with fresh evidence. The snapshot records task aggregates from `task_activity` (distinct completed tasks, completions, reopenings, reschedules), habit definitions, applicable dated rules and logs filtered through the shared consistency rules, and goal observations (latest revision per entry whose corrected date falls in the period) plus completed milestones. Evidence excludes future days and unresolved today, and Morning never captures metrics. Habit names and goal details needed for review remain in the private snapshot; task titles and journal writing are never included.
+
+Export is lazy: opening the Export tab does not query, Prepare export sets the applied options and runs the query, and results hide whenever form options differ. Metadata responses include dates, types, moods, flags, versions and capture times only; entry text, review writing and evidence appear only when Include content is explicitly selected. No export request occurs on typing or option changes.
+
+Development uses separate IndexedDB storage [local-journal](../lib/local-journal.ts) `lifeos-journal` v1 with `entries`, `revisions` and `receipts` stores and local evidence calculation. Cloud errors never switch to preview.
 
 ## Habit reads and synchronization
 
@@ -64,7 +77,9 @@ Development uses [separate IndexedDB storage](../lib/local-habits.ts) `lifeos-ha
 | [Task rules](../lib/tasks.ts) | Contracts, date semantics, view predicates and active sorting. Keep these rules independent of React and transport. |
 | [Server helpers](../lib/server.ts), [access](../lib/access.ts) | Configuration presence, SSR client and cookie adapter, authorization, error mapping and private headers. |
 | [Task route](../app/api/tasks/route.ts), [task API](../lib/task-api.ts) | Guard the HTTP boundary, authorize, validate, read pages or call the mutation function. |
-| [Preview adapter](../lib/local.ts) | Substitute an IndexedDB transaction for the network request in local mode. |
+| [Habit](../app/api/habits/route.ts), [goal](../app/api/goals/route.ts) and [journal](../app/api/journal/route.ts) routes | Use the same origin, authorization, validation, private headers and error mapping for their module projections. |
+| [Journal UI](../app/journal.tsx), [editor](../app/journal-editor.tsx), [feedback](../app/journal-feedback.tsx) | Render entries, timeline, reviews and lazy export; native modal keeps drafts so retries remain safe. |
+| [Preview adapters](../lib/local.ts) | Substitute an IndexedDB transaction for the network request in local mode for tasks, habits, goals and journal. |
 
 1. On `GET /`, `ready` requires all four [server settings](../README.md). If incomplete in development, select preview. Outside development, show setup incomplete. Configured mode always uses cloud requests, including on a developer laptop.
 2. The client opens in loading state. On visible mount the hook sets the clock and asks the controller to load. Authenticated access is determined by the API. A page shell alone grants no access.
@@ -129,7 +144,7 @@ The planner assigns a permanent UUID when it opens a new draft; toggling uses th
 
 ### Preview differences
 
-IndexedDB `lifeos-local-v1`, version 3, stores `tasks`, `requests`, `focus` and `activity`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no completion time. v2 rows retain their ordering. Close blocking old tabs. One transaction checks versions and stores events and serialized receipts. Legacy boolean receipts can confirm only request identity. Preview uses browser timestamps, scans completed cursors for matches and never merges with the cloud.
+IndexedDB `lifeos-local-v1`, version 3, stores `tasks`, `requests`, `focus` and `activity`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no completion time. v2 rows retain their ordering. Close blocking old tabs. One transaction checks versions and stores events and serialized receipts. Legacy boolean receipts can confirm only request identity. Preview uses browser timestamps, scans completed cursors for matches and never merges with the cloud. Habits use `lifeos-habits` v1, goals `lifeos-goals` v1 and journal `lifeos-journal` v1; each keeps its own receipts and never deletes source records.
 
 ## Growth plan
 

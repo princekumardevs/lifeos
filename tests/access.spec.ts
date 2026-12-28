@@ -8,7 +8,7 @@ function emptyGoals() {
 }
 
 test("configured root slash accepts same-origin posts and rejects foreign origins", async ({ request }) => {
-  for (const path of ["/auth", "/api/tasks", "/api/habits", "/api/goals"]) {
+  for (const path of ["/auth", "/api/tasks", "/api/habits", "/api/goals", "/api/journal"]) {
     const denied = await request.post(origin + path, { headers: { origin: "https://foreign.invalid" } });
     expect(denied.status()).toBe(403);
     expect(denied.headers()["cache-control"]).toContain("no-store");
@@ -30,6 +30,9 @@ test("configured root slash accepts same-origin posts and rejects foreign origin
   const goals = await request.post(origin + "/api/goals", { headers: { origin }, data: {} });
   expect(goals.status()).toBe(401);
   expect(goals.headers()["cache-control"]).toContain("private");
+  const journal = await request.post(origin + "/api/journal", { headers: { origin }, data: {} });
+  expect(journal.status()).toBe(401);
+  expect(journal.headers()["cache-control"]).toContain("private");
 });
 
 test("independent habit loading and failure; expired habit save removes all private content", async ({ page }) => {
@@ -165,4 +168,69 @@ test("independent goal loading, retry identity and expired save remove the entir
   await expect(page.locator("dialog,.workspace")).toHaveCount(0);
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toEqual(attempts[1]);
+});
+
+test("expired journal save removes private content and the open draft", async ({ page }) => {
+  let writes = 0;
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const { today: day } = emptyGoals();
+    if (url.pathname === "/api/tasks") return route.fulfill({ json: { active: [], completed: [], next: null,
+      daily: { day, focus: { ids: [], version: 0 }, finished: [] } } });
+    if (url.pathname === "/api/goals") return route.fulfill({ json: emptyGoals() });
+    if (url.pathname === "/api/habits") return route.fulfill({ json: { day, today: day, detail: null, habits: [],
+      logs: [], corrections: [], streaks: null } });
+    if (url.pathname !== "/api/journal") return route.continue();
+    expect(url.search).toBe("");
+    const body = route.request().postDataJSON();
+    if (body.change) {
+      writes++;
+      return route.fulfill({ status: 401 });
+    }
+    return route.fulfill({ json: { view: "list", rows: [] } });
+  });
+  await page.goto(origin);
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.getByRole("button", { name: "Add journal entry", exact: true }).click();
+  await page.getByLabel("Entry", { exact: true }).fill("Private synthetic draft");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to LifeOS" })).toBeVisible();
+  await expect(page.locator("dialog,.workspace")).toHaveCount(0);
+  expect(writes).toBe(1);
+});
+
+test("configured header keeps Goals and Journal reachable at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const { today: day } = emptyGoals();
+    if (url.pathname === "/api/tasks") return route.fulfill({ json: { active: [], completed: [], next: null,
+      daily: { day, focus: { ids: [], version: 0 }, finished: [] } } });
+    if (url.pathname === "/api/goals") return route.fulfill({ json: emptyGoals() });
+    if (url.pathname === "/api/habits") return route.fulfill({ json: { day, today: day, detail: null, habits: [],
+      logs: [], corrections: [], streaks: null } });
+    if (url.pathname === "/api/journal") return route.fulfill({ json: { view: "list", rows: [] } });
+    return route.continue();
+  });
+  await page.goto(origin);
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBe(320);
+  for (const button of [
+    page.getByRole("button", { name: "Goals", exact: true }),
+    page.getByRole("button", { name: "Journal", exact: true }),
+    page.getByRole("button", { name: "Refresh", exact: true }),
+    page.getByRole("button", { name: /switch to light mode/i }),
+    page.getByRole("button", { name: "Owner account", exact: true }),
+  ]) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(48);
+    expect(box!.height).toBeGreaterThanOrEqual(48);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(321);
+  }
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Journal", level: 1 })).toBeVisible();
+  expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBe(320);
 });

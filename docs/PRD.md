@@ -6,7 +6,7 @@ LifeOS is a private personal operating system for one owner. The first major mil
 
 The owner moves between an Android smartphone for quick actions and a Windows laptop for planning, study and development. Current interests include engineering education, placements, software projects, training and personal finance. These inform requirements; they are not records to create. Defaults are Asia/Kolkata, INR and a Monday week start. The planner currently uses IST; currency and week preferences belong to future features.
 
-**Release boundary:** the owner reports Phase 4 deployed at `3df29e5`. Phase 5 goals are local pending review, migration and hosted acceptance. Development also supports an isolated preview. Module status describes repository scope.
+**Release boundary:** the owner reports Phase 4 deployed at `3df29e5`. Phases 5 goals and 6 journal/reviews are implemented locally pending review, migrations and hosted acceptance. Development also supports an isolated preview. Module status describes repository scope.
 
 ## Problems and outcomes
 
@@ -57,11 +57,11 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 1. Command Center and Today
 
-**P0 · Status:** Today groups due and overdue deadlines, daily focus, scheduled work, missed plans and actual completions. The owner can choose up to three tasks per IST date, capture work and open a daily review. The local habit checklist loads independently.
+**P0 · Status:** Today groups due and overdue deadlines, daily focus, scheduled work, missed plans and actual completions. The owner can choose up to three tasks per IST date, capture work and open a daily review. The local habit checklist loads independently, and compact journal links open private writing without showing journal text.
 
 **Purpose and workflow.** Answer “What requires my attention?”, “What should I do next?”, “What is happening today?” and “What am I neglecting?” Open a compact daily overview, identify urgent items and important deadlines, select up to three priorities, then act or capture something quickly.
 
-**Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Keep habit progress distinct. Add a workout summary, learning targets and evening review later.
+**Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Keep habit progress distinct and offer links to the journal, morning reflection and evening review without copying private text. Add a workout summary and learning targets later.
 
 **Data and boundaries.** Read dated task, calendar, habit, FitTrack and learning projections with source IDs, completion state and freshness. Store priority selections and layout choices separately. Respect source visibility and keep sensitive details out of summaries by default.
 
@@ -129,7 +129,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 **Measurement.** Numeric progress = `(current − baseline) / (target − baseline)`. Baseline and target differ. Use signed values within ±1 billion with up to three decimals. Current starts at the labelled baseline. Keep the latest correction for each observation, then use the latest date and last original entry on that date. Compare absolute values. Example: 0 → 10 at 12 is 120%; 80 → 70 at 82 is −20%. Clamp only the bar. Milestone progress = completed / unarchived steps, unavailable for zero eligible steps. Reopening and corrections can reverse attainment. Archive state is separate. Start and measurement lock permanently on first observation or completion; archive and create a replacement for a different measure.
 
-**Review.** Show dated evidence, prior values and transition history, upcoming steps by display order and current task/habit status. Links survive completion and retirement. Source actions do not count toward measurements. Today shows the next milestone for up to three started, active goals. Private images, dependencies, external sources and broader journal reviews remain outside this increment.
+**Review.** Show dated evidence, prior values and transition history, upcoming steps by display order and current task/habit status. Links survive completion and retirement. Source actions do not count toward measurements. Today shows the next milestone for up to three started, active goals. Private images, dependencies, external sources and broader analytics remain outside this increment.
 
 **Synthetic tests only:** 20 strict pull-ups, first clean muscle-up, continuous 5 km run, complete a GenAI curriculum, build an AI SaaS, graduate from engineering college or start a first full-time job. Never seed these into production.
 
@@ -197,15 +197,15 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 12. Journal and Memories
 
-**P2 · Status:** planned.
+**P2 · Status:** JRN-001 implemented locally; migration and hosted acceptance pending.
 
-**Purpose and workflow.** Preserve personal context that metrics miss. Record a daily journal entry, mood, reflection, achievement, lesson or problem, then revisit decisions and important milestones on a private timeline.
+**Purpose and workflow.** Preserve personal context that metrics miss. Record a dated journal entry, reflection, decision, lesson, life event, achievement or personal milestone with an optional mood, then revisit selected entries on a private timeline, search, filter and export deliberately.
 
-**Core and expansion.** Include a decision journal, weekly reflections, monthly reviews, annual reflections, private memories and future letters. Link selected entries to goals or review periods by choice.
+**Core.** Entries use one of seven non-review types, an optional title and mood from a fixed set, private text and an opt-in timeline flag. Entry date and type lock after saving. Each edit keeps an append-only prior snapshot and increments the version; archiving and restoring are reversible flag changes and there is no permanent delete. The personal timeline shows only entries explicitly placed on it. Search terms, date range, type and archived filter run through same-origin POST requests with cursor paging. Export stays idle until requested, defaults to metadata only (dates, types, moods, versions, archive/timeline flags and capture times), and includes entry text, writing or review evidence only when the owner explicitly selects content. Morning, evening and period reflections with frozen evidence are covered in [Analytics and Reviews](#14-analytics-and-reviews). Future letters, media attachments, linked goal entries and year-end collections remain outside this increment.
 
-**Data and boundaries.** Preserve entry date, written and edited instants, text, optional mood, milestone links, visibility and future reveal date. Exclude journal information from external AI processing by default. Suppress private excerpts in general notifications and unrelated views.
+**Data and boundaries.** Preserve entry date, written and edited instants, text, optional mood, timeline/archive flags, evidence snapshots and every prior version. Journal data is private: no external AI, no copied text on Today or unrelated views, no journal text in review evidence, private no-store responses and access checks on every read and write. Search terms and writing stay in POST bodies. Exclude journal content from exports unless explicitly included.
 
-**States and acceptance.** A blank day offers a prompt without inventing a mood. A failed save clearly indicates unsaved content while access remains valid. Backdated entries appear on their intended day and letters respect reveal dates. A review can omit journal content completely, including from provider requests.
+**States and acceptance.** A blank day offers a prompt without inventing a mood. A failed save clearly indicates unsaved content while access remains valid and keeps the draft. Backdated entries appear on their intended date and conflicts retain the draft until reconciled. A review can omit journal content completely, including from provider requests; writing never appears on Today, in review evidence or in notifications.
 
 ### 13. Projects and Developer Hub
 
@@ -221,11 +221,11 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 14. Analytics and Reviews
 
-**P2 · Status:** daily task review shows recorded completions alongside currently outstanding work. Historical plan snapshots and broader period analytics remain planned.
+**P2 · Status:** daily task review shows recorded completions alongside currently outstanding work. Scoped morning, evening and period review snapshots are implemented locally. Historical plan snapshots and broader period analytics remain planned.
 
 **Purpose and workflow.** Turn historical evidence into decisions. Review daily, weekly, monthly, quarterly and annual periods, inspect a trend, open its sources and record the next adjustment.
 
-**Core and expansion.** Provide habit analytics, goal progress, learning analytics, productivity trends and historical comparisons. Later add Year in Pixels, activity heatmaps, cross-module correlations, a life timeline and Annual Wrapped. Wrapped should include yearly achievements, completed goals, milestones, workouts, learning hours, completed projects, financial progress and personal records where available.
+**Core and expansion.** Morning reflection has three private prompts and no metrics. Evening review has four prompts; weekly, monthly, quarterly and yearly reviews have one prompt. Day through Year store a frozen evidence snapshot captured on first save; editing writing keeps that snapshot, and an explicit Refresh evidence action appends a new revision with current metrics. Review navigation aligns periods to IST start dates (Monday weeks, calendar months, quarters and years) and never opens future periods. Evidence summarizes task activity (distinct completed tasks, completion count, reopenings and reschedules), current effective-dated habit rules, outcomes, consistency and combined consistency, and goal observations plus completed milestones in the period; Morning stores no evidence, and journal text never enters evidence. Later provide habit analytics, learning analytics, productivity trends, historical comparisons, cross-module correlations and Annual Wrapped. Wrapped should include yearly achievements, completed goals, milestones, workouts, learning hours, completed projects, financial progress and personal records where available.
 
 **Data and boundaries.** Depend on preserved event history, units, versioned schedules, reporting zone and source coverage. Respect module permissions in aggregates and drill-downs. Keep sensitive categories optional in summaries and exports.
 
@@ -269,7 +269,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 18. Settings and System
 
-**P0 · Status:** sign-in, local-session sign-out, a visible sync status and fixed IST behavior exist. A settings center, exports and system management are planned.
+**P0 · Status:** sign-in, local-session sign-out, a visible sync status and fixed IST behavior exist. Journal offers a scoped metadata/content export. A settings center, whole-owner export and system management are planned.
 
 **Purpose and workflow.** Let the owner inspect access, control interruptions, adapt preferences and retrieve information. Review system health, change a preference, disconnect a service or request an export.
 

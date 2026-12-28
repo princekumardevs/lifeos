@@ -98,12 +98,14 @@ GOL-001 and GOL-002 implemented locally. [Upgrade](DATABASE.md#phase-5-upgrade-o
 - **Acceptance and verification:** trace a progress figure to a unit and dated entries. Test increasing and decreasing targets, zero baselines, duplicate evidence and year changes.
 - **Risk and exit:** ambiguous units and circular dependencies can distort progress. Exit with an actionable next step and preserved past reviews.
 
-### Phase 6 — Journal, reviews and personal timeline · Planned
+### Phase 6 — Journal, reviews and personal timeline · In progress
+
+JRN-001 and scoped REV-001 are implemented locally: seven private entry types, optional mood, append-only revisions, reversible archive, opt-in personal timeline, POST-body search and cursor paging, deliberate metadata/content export, and Morning/Day/Week/Month/Quarter/Year reflections with frozen, revisable task-habit-goal evidence. Morning stores no metrics and journal text never appears on Today or in evidence. [Upgrade](DATABASE.md#phase-6-upgrade-order), hosted acceptance and physical-device checks are outstanding. External AI, end-to-end encryption, future letters, media, sharing, notifications, Annual Wrapped, cross-module correlation and career/finance/FitTrack sources remain deferred or outside this phase.
 
 - **Objective and scope:** add private entries, reflections, milestones and daily-to-annual reviews with an owner-controlled timeline.
 - **Dependencies and boundary:** stable histories, privacy controls and recovery plan. Exclude external AI by default. Avoid automatic disclosure in summaries.
-- **Acceptance and verification:** test backdating, corrections, period boundaries, denied access, export selection and omitted journal content.
-- **Risk and exit:** sensitive text can leak through derived views. Exit after verifying private writing, review and recovery paths.
+- **Acceptance and verification:** check backdating, revisions, period boundaries, frozen and refreshed evidence, denied access, export selection and omitted journal content. [Local results](TESTING.md#phase-6-local-verification) passed lint, typecheck, build, Node and browser suites; hosted checks remain open.
+- **Risk and exit:** sensitive text can leak through derived views. Exit after verifying private writing, review and recovery paths on hosted infrastructure and real devices.
 
 ### Phase 7 — PWA, notifications and reminder reliability · Planned
 

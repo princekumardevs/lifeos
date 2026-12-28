@@ -26,8 +26,8 @@ The [Playwright configuration](../playwright.config.ts) launches a fresh server 
 
 | Environment | Existing evidence and appropriate use |
 | --- | --- |
-| Local unit and browser | [Task tests](../tests/tasks.test.mjs) cover validation, views, sorting and IST. [Sync tests](../tests/sync.test.mjs) use controllable requests, including ones that ignore cancellation. Browser tests exercise actual UI and IndexedDB in a mobile-sized window. |
-| Simulated integration and database | [API tests](../tests/api.test.mjs) use synthetic identity responses and the installed Supabase query builder with in-memory fetch. Task tests execute both migrations inside PGlite with test roles, `auth.users` and a stub `auth.uid()`. These cover SQL enforcement without hosted Auth, a real gateway or separate database connections. |
+| Local unit and browser | [Task tests](../tests/tasks.test.mjs) cover validation, views, sorting and IST. [Sync tests](../tests/sync.test.mjs) use controllable requests, including ones that ignore cancellation. [Journal tests](../tests/journal.test.mjs) cover review periods, prompts, evidence summaries, ratios, strict contracts and query matching. Browser tests exercise actual UI and IndexedDB in a mobile-sized window. |
+| Simulated integration and database | [API tests](../tests/api.test.mjs) use synthetic identity responses and the installed Supabase query builder with in-memory fetch. Task, habit, goal and journal tests execute their migrations inside PGlite with test roles, `auth.users` and a stub `auth.uid()`. These cover SQL enforcement without hosted Auth, a real gateway or separate database connections. |
 | Hosted staging | Use a separate project, synthetic data, exact test redirects and deployed HTTPS configuration. Exercise real provider, session cookies, transport, concurrent clients, quotas and migration behavior when authorized. No dedicated environment is assumed. |
 | Actual production | Only approved, minimal manual checks on the exact production origin. Record sanitized outcomes separately. Never run the automated suite against production or change its owner registration for a test. |
 
@@ -79,6 +79,28 @@ Final local run, Node 26.15.1: lint, standalone typecheck and production build p
 
 Before release, follow the [upgrade order](DATABASE.md#phase-5-upgrade-order). Verify actual hosted privileges and identity, recovery, multi-connection contention, real gateway errors, privacy of platform logs, and response size with longer histories. Verify Android keyboard and TalkBack, Windows keyboard and zoom, cross-device refresh, linked source changes and IST rollover on real hardware.
 
+### Phase 6 local verification
+
+Baseline `db63b51` on Windows, Node 26.15.1: lint, typecheck, production build, 51 Node tests and 24 Chromium tests passed. Builds use synthetic loopback overrides.
+
+Final local run: lint, standalone typecheck and production build passed. **58 Node + 29 Chromium = 87 passed, 0 failed, 0 skipped.** Includes all 75 previous cases. Added seven Node tests and five browser tests: three journal flows, session expiry clearing private journal content and an open draft, and header reachability at 320px.
+
+[Journal tests](../tests/journal.test.mjs) cover the strict item, query, request and result contracts, IST review ranges and period prompts, Morning/Day/Week–Year prompt counts, task/habit/goal evidence summaries, ratios, combined habit consistency, future-period rejection and request-matching. PGlite applies the full migration chain to empty and populated synthetic databases, checks prior inventory is unchanged, and exercises owner CRUD, revisions, receipts, archive/restore, timeline, list search/filter/paging, metadata/content export, Morning/Day/Week/Month/Year reviews, frozen snapshots, refresh capture, current-day exclusions, RLS, revoked direct writes, anonymous denial, input guards and API authorization/error mapping. PGlite uses one connection; real concurrent transactions, forced mid-write rollback, lost-response replay and hosted grants remain for staging.
+
+[Journal browser flows](../tests/journal.spec.ts) use isolated IndexedDB. They cover backdated entries, revisions, search/filter/paging, archive/restore, opt-in timeline, lazy metadata/content export and stale-result hiding, Morning/Day/period reviews with frozen and refreshed evidence, save failure, stale refresh and competing edits retaining drafts, plus Today's private links and omission of journal text. [Access checks](../tests/access.spec.ts) cover private no-store journal responses, foreign-origin and signed-out denial, confirmed access loss clearing private content and an open draft, and 320px header targets without overflow. Set `LIFEOS_SCREENSHOTS` to a directory outside Git for synthetic journal captures; reviewed empty, editor, review, saved-evidence, export, error and stale-recovery screens at 360, 390, 768 and 1440px, plus the light-theme export capture. Adjusted narrow filter/export labels to stack above controls.
+
+Before release, follow the [upgrade order](DATABASE.md#phase-6-upgrade-order). Apply [the migration](../supabase/migrations/202612270004_journal_reviews.sql) to empty and populated synthetic staging, verify hosted RLS and function grants, revision and receipt behavior under competing transactions, lost-response replay, real gateway failures, private logging, backup/restore including revisions and evidence, and Android/Windows keyboard, TalkBack, zoom and IST rollover on real hardware.
+
+### Phase 6.1 local verification
+
+Windows, Node 26.15.1: lint, typecheck and production build passed. **60 Node + 30 Chromium = 90 passed, 0 failed, 0 skipped.** Build and browser checks used synthetic loopback settings.
+
+Before the correction, [PGlite](../tests/journal.test.mjs) lost two historical completions after archiving the completed and reopened steps, and omitted a completion accepted by `save_goal` before the goal's start. [Chromium](../tests/journal.spec.ts) reproduced the archived early completion loss in preview. The corrected checks cover event dates, out-of-period exclusion, next-action selection, unchanged frozen revisions and explicit refresh with receipt replay.
+
+A separate in-memory PGlite check saved an incomplete snapshot with the original SQL, then replaced only `review_evidence` in that test database. Live evidence recovered the archived completion immediately. A writing edit preserved the old snapshot; refresh added the completion to version 3, left revisions 1 and 2 intact and replayed without another version. Function grants were unchanged.
+
+A materialized CTE runs a goal write before a direct evidence read in one SQL statement. The original function saw the new goal. The corrected function uses the statement snapshot and timestamp; the next save and live read both see the goal. This single-connection check complements owner, non-owner and anonymous access tests. Verify concurrent source commits during capture on separate staging connections before release.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.
@@ -103,6 +125,7 @@ Before release, follow the [upgrade order](DATABASE.md#phase-5-upgrade-order). V
 | Unsaved drafts | Failed preview save retains all fields; conflict keeps the draft; sync treats origin mismatch separately. | Test real expiry during editing. Current access loss or reload clears drafts; define safe behavior in REL-009. |
 | Browser storage upgrades | v1 preview records survive v3 upgrade and completed pages load. | Block upgrade from another tab; close it and verify retry without loss. |
 | Cross-device synchronization | Local tabs share IndexedDB; controlled sync tests exercise refresh ordering. | Android ↔ Windows: create, edit, complete, reopen, refresh on focus and manually. Check no silent overwrites. |
+| Journal privacy, revisions and reviews | Strict contract and review-math unit tests; isolated browser flows for revisions, archive/restore, timeline, optimistic versions, lazy metadata/content export and frozen/refreshed evidence; private no-store API, foreign-origin and signed-out denial; session loss clears private journal content and drafts; Today omits journal text. | Apply the migration in hosted staging; verify owner RLS and function grants, competing review/entry edits, lost-response replay, platform log redaction, restore with revisions/evidence and physical-device privacy. |
 | Responsive layouts and accessibility | [Local verification](#phase-1-local-verification) and focused browser assertions for role, label, pressed state, focus, reduced motion settings and viewport changes. | Repeat against [design](DESIGN_SYSTEM.md) on physical Android with TalkBack and Windows with keyboard and zoom. |
 | Network interruption | Rejected transport, service failures and failed local storage operations. | Interrupt hosted reads and writes in staging. Confirm stale indication, safe retry and no offline success claim. |
 
