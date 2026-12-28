@@ -9,7 +9,10 @@ import { device, id, seed } from "./reminder-fixture.mjs";
 async function setup(t) {
   const db = new PGlite();
   t.after(() => db.close());
-  return { db, ...await seed(db) };
+  const fixture = await seed(db);
+  const rpc = (name, args = {}) => fixture.worker(`${name}(${Object.keys(args).map((_, i) => `$${i+1}`).join(",")})`,
+    Object.values(args).map(value => Array.isArray(value) ? JSON.stringify(value) : value));
+  return { db, rpc, ...fixture };
 }
 
 test("push registration validates canonical providers, uncompressed points and secret length", async () => {
@@ -68,6 +71,10 @@ test("migration preserves existing tasks, restricts roles, checks owner and sett
       assert.equal(await sql(`select has_table_privilege('${role}','${name}','SELECT,INSERT,UPDATE,DELETE') v`), false);
   }
   await assert.rejects(auth("reminder_claim(1)"), /permission denied/);
+  await assert.rejects(auth("reminder_begin_send(null,null,null)"), /permission denied/);
+  for (const role of ["anon", "authenticated", "service_role"])
+    assert.equal(await sql(`select has_function_privilege('${role}',
+      'life_private.reminder_eligibility(reminder_occurrences,reminder_preferences)','EXECUTE') v`), false);
   await assert.rejects(worker("reminder_snapshot()"), /permission denied/);
   const save = (settings, request = id()) => auth("save_reminder_settings($1,$2)", [JSON.stringify(settings), request]);
   assert.deepEqual(reminderSnapshot.parse(await auth("reminder_snapshot()")).settings, defaults);
@@ -166,8 +173,149 @@ test("sync handles activation, source revisions, deduplication, cancellation and
   assert.equal(await sql("select reason v from reminder_deliveries"), "disabled");
 });
 
+// PGlite uses Date for its database clock. Activate at 08:59 IST on Sunday,
+// then commit the edit after the last worker read, in its own transaction.
+async function dispatchFixture(t, category = "taskPlan") {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-03T08:59:00+05:30") });
+  const { db, owner, auth, register, rpc, sql } = await setup(t);
+  const target = await device();
+  await register(target);
+  const settings = { ...defaults, enabled: true,
+    taskPlan: { enabled: category === "taskPlan", time: "09:00" },
+    morningReview: { enabled: category === "morningReview", time: "09:00" },
+    weeklyReview: { enabled: category === "weeklyReview", time: "09:00" } };
+  const save = patch => auth("save_reminder_settings($1,$2)", [JSON.stringify({ ...settings, ...patch }), id()]);
+  await save({});
+  const advance = minutes => t.mock.timers.tick(minutes * 60_000);
+  advance(1);
+  const sends = [];
+  async function run(beforeBegin) {
+    let injected = false;
+    const result = await runReminderWorker(async (name, args) => {
+      if (name === "reminder_begin_send" && beforeBegin && !injected) {
+        await beforeBegin();
+        injected = true;
+      }
+      return rpc(name, args);
+    }, async (_, payload) => {
+      sends.push(JSON.parse(payload).category);
+      return { type: "response", status: 201 };
+    });
+    if (beforeBegin) assert.ok(injected, "the worker must reach the dispatch gate");
+    return result;
+  }
+  const history = async () => (await auth("reminder_snapshot()")).history;
+  async function rejected(edit, reason, state = "cancelled") {
+    const result = await run(edit);
+    assert.deepEqual(sends, []);
+    assert.equal(result.finished, result.claimed);
+    const [row] = await history();
+    assert.deepEqual([row.state, row.reason, row.attemptCount], [state, reason, 0]);
+    assert.equal(await sql(`select not dispatch_started and last_attempt_at is null
+      and claim_token is null and lease_expires_at is null v from reminder_deliveries`), true);
+    return row;
+  }
+  return { db, owner, target, auth, save, advance, run, rejected, sends, history };
+}
+
+test("dispatch gate cancels a task completed immediately before begin-send", async t => {
+  const { db, rejected } = await dispatchFixture(t);
+  await rejected(() => db.exec("update tasks set done=true,completed_at=now(),version=2"), "completed");
+});
+
+test("dispatch gate cancels the old plan and sends the rescheduled plan once", async t => {
+  const { db, rejected, advance, run, sends, history } = await dispatchFixture(t);
+  await rejected(() => db.exec("update tasks set time='09:05',version=2"), "source_changed");
+  advance(5);
+  await run();
+  await run();
+  assert.deepEqual(sends, ["task_plan"]);
+  assert.deepEqual((await history()).map(row => [row.state, row.attemptCount]), [["accepted", 1], ["cancelled", 0]]);
+});
+
+test("dispatch gate defers newly quiet work until the exclusive end and delivers once", async t => {
+  const { save, rejected, advance, run, sends } = await dispatchFixture(t);
+  const row = await rejected(() => save({ version: 1, quietEnabled: true, quietEnd: "10:00" }),
+    "quiet_hours", "deferred");
+  assert.equal(Date.parse(row.nextAttemptAt), Date.parse("2027-01-03T10:00:00+05:30"));
+  advance(59);
+  assert.equal((await run()).claimed, 0);
+  advance(1);
+  await run();
+  assert.deepEqual(sends, ["task_plan"]);
+});
+
+test("dispatch gate skips a deadline expiring during newly enabled quiet hours", async t => {
+  const { db, save, rejected } = await dispatchFixture(t, "taskDeadline");
+  await db.exec("update tasks set cutoff=planned,deadline='09:30'");
+  await rejected(() => save({ version: 1, quietEnabled: true, quietStart: "09:00", quietEnd: "09:31" }),
+    "quiet_hours", "skipped");
+});
+
+test("dispatch gate checks a newly logged habit outcome", async t => {
+  const { db, owner, rejected, run, sends } = await dispatchFixture(t, "habits");
+  const habit = id();
+  await db.exec(`insert into habits values
+    ('${owner}','${habit}','Habit',null,'numeric','2027-01-01',null,'Morning',0,1);
+    insert into habit_rules values ('${owner}','${habit}','2027-01-01','{7}',100,'units')`);
+  await rejected(() => db.exec(`insert into habit_logs values
+    ('${owner}','${habit}','2027-01-03','amount',5,1,now())`), "habit_logged");
+  await db.exec("update habit_logs set result='unlogged',value=null,version=2");
+  await run();
+  assert.deepEqual(sends, ["habits"]);
+});
+
+test("dispatch gate sees a newly saved review for the week starting Monday", async t => {
+  const { db, owner, rejected } = await dispatchFixture(t, "weeklyReview");
+  await rejected(() => db.exec(`insert into journal_entries
+    (owner_id,id,day,kind,body,archived,timeline,version,evidence,created,edited) values
+    ('${owner}',gen_random_uuid(),'2026-12-28','Week','{review}',false,false,1,'{}',now(),now())`),
+    "review_recorded");
+});
+
+test("dispatch gate preserves a valid reminder across unrelated settings and task edits", async t => {
+  const { db, save, run, sends, history } = await dispatchFixture(t);
+  await run(async () => {
+    await save({ version: 1, quietEnabled: true });
+    await db.exec("update tasks set title='Edited',version=2");
+  });
+  await run();
+  assert.deepEqual(sends, ["task_plan"]);
+  assert.equal((await history())[0].attemptCount, 1);
+});
+
+test("dispatch gate honors master disable", async t => {
+  const { save, rejected } = await dispatchFixture(t);
+  await rejected(() => save({ version: 1, enabled: false }), "disabled");
+});
+
+test("dispatch gate honors category disable", async t => {
+  const { save, rejected } = await dispatchFixture(t);
+  await rejected(() => save({ version: 1, taskPlan: { enabled: false, time: "09:00" } }), "disabled");
+});
+
+test("dispatch gate honors device removal", async t => {
+  const { auth, target, rejected } = await dispatchFixture(t);
+  await rejected(() => auth("remove_push_device($1,$2)", [target.id, id()]), "device_unavailable");
+});
+
+test("dispatch gate rechecks expiry while the claim lease is still valid", async t => {
+  const { db, advance, rejected } = await dispatchFixture(t, "taskDeadline");
+  await db.exec("update tasks set cutoff=planned,deadline='09:00'; update reminder_preferences set task_deadline_lead=0");
+  await rejected(() => advance(1), "expired", "expired");
+});
+
+test("dispatch gate rechecks date-only deadline lead across midnight", async t => {
+  const { db, save, rejected, run, advance, sends } = await dispatchFixture(t, "taskDeadline");
+  await db.exec("update tasks set cutoff=planned+1; update reminder_preferences set task_deadline_lead=1440");
+  await rejected(() => save({ version: 1, taskDeadline: { enabled: true, leadMinutes: 1430 } }), "source_changed");
+  advance(10);
+  await run();
+  assert.deepEqual(sends, ["task_deadline"]);
+});
+
 test("real SQL worker loop guards tokens, replacements, interruption, expiry, health and retention", async t => {
-  const { db, sql, auth, worker, register, queue } = await setup(t);
+  const { db, sql, auth, worker, register, queue, rpc } = await setup(t);
   const target = await device();
   await register(target);
   const claim = async () => (await worker("reminder_claim(1)"))[0];
@@ -195,8 +343,6 @@ test("real SQL worker loop guards tokens, replacements, interruption, expiry, he
   assert.equal(await claim(), undefined);
   assert.equal(await sql("select state v from reminder_deliveries where reason='lease_expired'"), "indeterminate");
   await queue(target.id);
-  const rpc = (name, args = {}) => worker(`${name}(${Object.keys(args).map((_, i) => `$${i+1}`).join(",")})`,
-    Object.values(args).map(value => Array.isArray(value) ? JSON.stringify(value) : value));
   const run = () => runReminderWorker(rpc, async () => ({ type: "response", status: 201 }));
   assert.equal((await run()).accepted, 1);
   assert.equal((await run()).claimed, 0);

@@ -18,6 +18,8 @@ Direct grants to PUBLIC, anon, authenticated and service_role are revoked. Defin
 
 Only service_role can execute the worker RPCs as an application role: `reminder_worker_state`, `reminder_sync_occurrences`, `reminder_reconcile_occurrences`, `reminder_claim`, `reminder_begin_send`, `reminder_finish`, `reminder_heartbeat`. They derive the singleton owner. Heartbeats prune occurrences due more than 30 days ago and their deliveries, plus unreferenced subscriptions revoked over 30 days ago. Private receipts follow existing retention. Include these tables in encrypted backups. After restoring, keep scheduling stopped until stale subscriptions and possible duplicate deliveries have been reviewed.
 
+Phase 7B.1 keeps the RPC signatures. Reconciliation and `reminder_begin_send` share `life_private.reminder_eligibility`, with no application-role execute grant. After locking the claimed delivery, begin-send reads the owner, subscription, occurrence, preferences and relevant source rows in one snapshot. `true` commits the dispatch marker and attempt before external I/O. On `false` the worker must neither send nor finish: SQL has settled the rejection or the worker lacks authority to start. A later sync can restore a source that becomes eligible again before reconciliation, limited to unattempted cancellations on eligible devices. See [interruption and delivery limits](AUTOMATIONS.md#delivery-and-interruption).
+
 ## Phase 6 upgrade order
 
 1. Rehearse on synthetic staging from both an empty project and a populated Phase 5. Confirm PostgreSQL 15+, schema, roles, function ownership, independent encrypted backup and tested recovery. Obtain release authorization separately.

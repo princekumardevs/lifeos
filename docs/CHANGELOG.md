@@ -4,6 +4,11 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 7B.1 — Final dispatch reliability · local
+
+- SYS-003: `reminder_begin_send` rechecks current eligibility and quiet hours before it records an attempt. Obsolete work is cancelled, quiet work is deferred or skipped, and unrelated edits preserve valid deliveries. The worker leaves denied claims to the database. [Dispatch limits](AUTOMATIONS.md#delivery-and-interruption) still apply.
+- Updated only the unapplied Phase 7B migration and its worker. No scheduler activation or hosted changes.
+
 ### Phase 7B — Smart reminders and Web Push · local
 
 - SYS-003 and scoped SYS-001 add off-by-default reminders for tasks, habits and reviews, overnight quiet hours, browser registration, device tests, delivery history and scheduler health. The existing service worker handles generic notifications and same-origin clicks.

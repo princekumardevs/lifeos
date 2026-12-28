@@ -117,7 +117,7 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 
 - **Objective and scope:** SYS-003 and only the reminder subset of SYS-001 are implemented locally. Owner account → Reminders covers plans, deadlines, habits, reflections and weekly reviews. See [behavior](AUTOMATIONS.md) and [rollout](REMINDERS.md). Recurring tasks and general automations remain separate.
 - **Dependencies and boundary:** stable shell, reliable time rules, explicit permissions and feasible scheduling. Keep private responses out of caches. Offline cloud writes need a separate design.
-- **Acceptance and verification:** test installation and updates on Android, permission denial, quiet hours, expiry, duplicate delivery, revocation, offline resume and service worker upgrades.
+- **Acceptance and verification:** Phase 7B.1 covers concurrent edits at [final dispatch](AUTOMATIONS.md#delivery-and-interruption) locally. Verify hosted scheduling, Android installation and updates, permission denial, quiet hours, expiry, duplicate delivery, revocation, offline resume and service worker upgrades.
 - **Risk and exit:** operating systems may suppress notifications. Exit with measured delivery behavior, visible failures and a documented fallback for critical deadlines.
 
 ## Connected modules and insight

@@ -542,8 +542,7 @@ export async function runReminderWorker(
         }
         return result;
       }
-      // Re-read current source, preferences, reviews and device state right
-      // before each network send. Nothing is sent from stale claim data.
+      // Preflight for suppression, TTL and retries. SQL makes the final decision.
       const fresh = parseWorkerState(await rpc("reminder_worker_state"));
       const now = new Date(fresh.now);
       const nowMs = now.getTime();
@@ -584,7 +583,9 @@ export async function runReminderWorker(
       });
       if (startedSend !== true) {
         if (startedSend !== false) throw new Error("Invalid dispatch result");
-        if (await finishClaim(rpc, claim, finishOutcome("cancelled", "source_changed"))) result.finished++;
+        // SQL settled the denial or this token no longer owns the send.
+        // A second finish could overwrite a deferral or an in-flight dispatch.
+        result.finished++;
         continue;
       }
       const ttlSeconds = Math.max(1, Math.min(86_400,

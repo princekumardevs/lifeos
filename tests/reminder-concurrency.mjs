@@ -32,8 +32,16 @@ try {
   const recovered = await claim(a);
   assert.deepEqual(new Set(recovered.map(row => row.deliveryId)), new Set(batches[1].map(row => row.deliveryId)));
   assert.deepEqual(await claim(b), []);
+  const row = recovered[0];
+  const begin = async client => (await client.query("select reminder_begin_send($1,$2,$3) as started",
+    [row.deliveryId, row.claimToken, row.deviceUpdatedAt])).rows[0].started;
+  assert.deepEqual((await Promise.all([begin(a), begin(b)])).sort(), [false, true]);
+  await a.query("reset role");
+  const marker = await a.query("select attempt_count,dispatch_started from reminder_deliveries where id=$1",
+    [row.deliveryId]);
+  assert.deepEqual(marker.rows, [{ attempt_count: 1, dispatch_started: true }]);
   console.log("PostgreSQL", (await a.query("show server_version")).rows[0].server_version,
-    "two connections, 10 distinct claims; only 5 rolled-back claims recovered");
+    "two connections, 10 distinct claims; only 5 rolled-back claims recovered; one of two starts authorized");
 } finally {
   await Promise.all([a.end(), b.end()]);
   await cluster.stop();

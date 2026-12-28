@@ -831,18 +831,21 @@ begin
           update public.reminder_occurrences o set state='active',
             source_version=greatest(o.source_version,ver), expires_at=expires_value, updated_at=stamp
           where o.owner_id=u and o.id=occ;
-          update public.reminder_deliveries d set state='scheduled', reason=null, attempt_count=0,
-            next_attempt_at=due_value, claim_token=null, lease_expires_at=null, accepted_at=null, updated_at=stamp
-          from public.push_subscriptions s
-          where d.owner_id=u and d.occurrence_id=occ and s.owner_id=u and s.id=d.device_id
-            and s.state='active' and s.activated_at <= due_value
-            and d.state='cancelled' and d.attempt_count=0;
         end if;
       elsif existing_state is not null then
         occ := null;
       end if;
     end if;
     if occ is not null then
+      -- A source can become eligible again before reconciliation sees the
+      -- cancellation (e.g. undo a habit log). Never replay an attempted send.
+      update public.reminder_deliveries d set state='scheduled',reason=null,
+        next_attempt_at=due_value,updated_at=stamp
+      from public.push_subscriptions s
+      where d.owner_id=u and d.occurrence_id=occ and s.owner_id=u and s.id=d.device_id
+        and s.state='active' and s.activated_at<=due_value and d.state='cancelled' and d.attempt_count=0
+        and (existing_state='cancelled' or d.reason in ('completed','source_changed','source_missing',
+          'habit_retired','habit_not_scheduled','habit_logged','review_recorded'));
       insert into public.reminder_deliveries(owner_id,id,occurrence_id,device_id,device_name,
         state,attempt_count,next_attempt_at,created_at,updated_at)
       select u,gen_random_uuid(),occ,s.id,s.name,'scheduled',0,due_value,stamp,stamp
@@ -866,6 +869,88 @@ begin
   return inserted;
 end $$;
 
+-- Reconciliation and final authorization use the same owner-scoped source checks.
+-- STABLE keeps task/rule/log/review reads on the calling statement's snapshot.
+create function life_private.reminder_eligibility(
+  o public.reminder_occurrences, p public.reminder_preferences,
+  out reason text, out valid_until timestamptz
+) language plpgsql stable set search_path = '' as $$
+declare
+  task record;
+  habit record;
+  due timestamp;
+  review_kind text;
+  review_day date := o.local_day;
+begin
+  valid_until := o.expires_at;
+  if o.category='test' then return; end if;
+  if p.owner_id is distinct from o.owner_id or not p.enabled or o.due_at<p.enabled_at
+    or o.due_at<coalesce((p.active_since->>o.category)::timestamptz,p.enabled_at)
+    or (o.category='task_plan' and not p.task_plan_enabled)
+    or (o.category='task_deadline' and not p.task_deadline_enabled)
+    or (o.category='habits' and not p.habits_enabled)
+    or (o.category='morning_review' and not p.morning_review_enabled)
+    or (o.category='evening_review' and not p.evening_review_enabled)
+    or (o.category='weekly_review' and not p.weekly_review_enabled)
+  then
+    reason := 'disabled';
+    return;
+  end if;
+
+  if o.category in ('task_plan','task_deadline') then
+    select t.done,t.planned,t.time,t.cutoff,t.deadline into task
+      from public.tasks t where t.owner_id=o.owner_id and t.id=o.source_id;
+    if not found then reason := 'source_missing';
+    elsif task.done then reason := 'completed';
+    elsif o.category='task_plan' then
+      due := task.planned + coalesce(task.time,p.task_plan_time)::time;
+    else
+      due := task.cutoff + coalesce(task.deadline,p.task_plan_time)::time;
+      valid_until := least(valid_until, (case when task.deadline is null
+        then (task.cutoff+1)::timestamp else due + interval '1 minute' end) at time zone 'Asia/Kolkata');
+      due := due - make_interval(mins => p.task_deadline_lead);
+    end if;
+  elsif o.category='habits' then
+    select h.start,h.retired,(select hr.days from public.habit_rules hr
+      where hr.owner_id=h.owner_id and hr.id=h.id and hr.effective<=o.local_day
+      order by hr.effective desc limit 1) as days into habit
+      from public.habits h where h.owner_id=o.owner_id and h.id=o.source_id;
+    if not found then reason := 'source_missing';
+    elsif habit.retired<=o.local_day then reason := 'habit_retired';
+    elsif habit.start>o.local_day or habit.days is null
+      or not (extract(isodow from o.local_day)::integer = any(habit.days))
+    then reason := 'habit_not_scheduled';
+    elsif exists(select 1 from public.habit_logs l
+      where l.owner_id=o.owner_id and l.id=o.source_id and l.day=o.local_day and l.result<>'unlogged')
+    then reason := 'habit_logged';
+    end if;
+    due := o.local_day + p.habits_time::time;
+  else
+    if o.category='morning_review' then
+      review_kind := 'Morning';
+      due := o.local_day + p.morning_review_time::time;
+    elsif o.category='evening_review' then
+      review_kind := 'Day';
+      due := o.local_day + p.evening_review_time::time;
+    else
+      if extract(isodow from o.local_day)<>7 then reason := 'source_changed'; return; end if;
+      review_kind := 'Week';
+      review_day := o.local_day - 6;
+      due := o.local_day + p.weekly_review_time::time;
+    end if;
+    if exists(select 1 from public.journal_entries e
+      where e.owner_id=o.owner_id and e.kind=review_kind and e.day=review_day)
+    then reason := 'review_recorded'; end if;
+  end if;
+  if reason is not null then return; end if;
+  if due is null then reason := 'source_missing';
+  elsif due::date<>o.local_day or (due at time zone 'Asia/Kolkata')<>o.due_at
+  then reason := 'source_changed';
+  end if;
+end $$;
+revoke all on function life_private.reminder_eligibility(public.reminder_occurrences,public.reminder_preferences)
+  from public,anon,authenticated,service_role;
+
 create function public.reminder_reconcile_occurrences(keep jsonb) returns integer
 language plpgsql security definer set search_path = '' as $$
 <<reconcile>>
@@ -874,16 +959,10 @@ declare
   stamp timestamptz := clock_timestamp();
   p public.reminder_preferences%rowtype;
   k jsonb;
-  r record;
+  r public.reminder_occurrences%rowtype;
   reason text;
   has_devices boolean;
   cancelled integer := 0;
-  v_done boolean;
-  v_planned date;
-  v_cutoff date;
-  v_retired date;
-  v_start date;
-  v_days integer[];
 begin
   select uid into u from life_private.owner order by singleton limit 1;
   if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
@@ -926,7 +1005,7 @@ begin
   -- Older active occurrences can still be valid when a deadline has a long
   -- lead time. They are rechecked when claimed or expire normally.
   for r in
-    select o.id,o.category,o.local_day,o.source_id,o.due_at,o.expires_at
+    select o.*
     from public.reminder_occurrences o
     where o.owner_id=u and o.category<>'test' and o.state='active'
       and o.due_at >= stamp - interval '24 hours'
@@ -940,60 +1019,9 @@ begin
     order by o.due_at,o.id
     for update of o skip locked
   loop
-    if p.owner_id is null or not p.enabled then
-      reason := 'disabled';
-    elsif (r.category='task_plan' and not p.task_plan_enabled)
-      or (r.category='task_deadline' and not p.task_deadline_enabled)
-      or (r.category='habits' and not p.habits_enabled)
-      or (r.category='morning_review' and not p.morning_review_enabled)
-      or (r.category='evening_review' and not p.evening_review_enabled)
-      or (r.category='weekly_review' and not p.weekly_review_enabled)
-    then
-      reason := 'disabled';
-    elsif not has_devices then
-      reason := 'device_unavailable';
-    elsif r.category in ('task_plan','task_deadline') then
-      select t.done,t.planned,t.cutoff into v_done,v_planned,v_cutoff
-        from public.tasks t where t.owner_id=u and t.id=r.source_id;
-      if not found then reason := 'source_missing';
-      elsif r.category='task_plan' and v_planned is null then reason := 'source_missing';
-      elsif r.category='task_deadline' and v_cutoff is null then reason := 'source_missing';
-      elsif v_done then reason := 'completed';
-      else reason := 'source_changed';
-      end if;
-    elsif r.category='habits' then
-      select h.retired,h.start into v_retired,v_start from public.habits h
-        where h.owner_id=u and h.id=r.source_id;
-      if not found then reason := 'source_missing';
-      elsif v_retired is not null and v_retired <= r.local_day then reason := 'habit_retired';
-      elsif v_start > r.local_day then reason := 'habit_not_scheduled';
-      elsif exists(select 1 from public.habit_logs l
-        where l.owner_id=u and l.id=r.source_id and l.day=r.local_day and l.result<>'unlogged')
-      then reason := 'habit_logged';
-      else
-        select hr.days into v_days from public.habit_rules hr
-          where hr.owner_id=u and hr.id=r.source_id and hr.effective<=r.local_day
-          order by hr.effective desc limit 1;
-        if v_days is null or not (extract(isodow from r.local_day)::integer = any(v_days)) then
-          reason := 'habit_not_scheduled';
-        else
-          reason := 'source_changed';
-        end if;
-      end if;
-    elsif r.category='morning_review' then
-      if exists(select 1 from public.journal_entries e
-        where e.owner_id=u and e.kind='Morning' and e.day=r.local_day)
-      then reason := 'review_recorded'; else reason := 'source_changed'; end if;
-    elsif r.category='evening_review' then
-      if exists(select 1 from public.journal_entries e
-        where e.owner_id=u and e.kind='Day' and e.day=r.local_day)
-      then reason := 'review_recorded'; else reason := 'source_changed'; end if;
-    else
-      if exists(select 1 from public.journal_entries e
-        where e.owner_id=u and e.kind='Week'
-          and e.day=date_trunc('week',r.local_day::timestamp)::date)
-      then reason := 'review_recorded'; else reason := 'source_changed'; end if;
-    end if;
+    select e.reason into reason from life_private.reminder_eligibility(r,p) e;
+    if not has_devices and reason is distinct from 'disabled' then reason := 'device_unavailable'; end if;
+    reason := coalesce(reason,'source_changed');
     update public.reminder_occurrences set state='cancelled', updated_at=stamp
       where owner_id=u and id=r.id;
     update public.reminder_deliveries set state='cancelled', reason=reconcile.reason,
@@ -1081,22 +1109,72 @@ begin
   return result;
 end $$;
 
--- Persist the ambiguity boundary *before* external I/O. A stale worker cannot
--- start a send after a lease was reclaimed or a device replaced.
+-- Lock only this delivery before taking the final authorization snapshot.
+-- A denial settles the claim here; a stale token cannot touch another send.
 create function public.reminder_begin_send(p_delivery_id uuid,p_claim_token uuid,p_device_updated_at timestamptz)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
-  stamp timestamptz := clock_timestamp();
+  delivery public.reminder_deliveries%rowtype;
+  gate record;
+  stamp timestamptz;
+  local_now timestamp;
+  outcome text := 'cancelled';
+  resume_at timestamptz;
 begin
-  update public.reminder_deliveries d set dispatch_started=true,attempt_count=d.attempt_count+1,
+  select d.* into delivery from public.reminder_deliveries d
+    join life_private.owner a on a.uid=d.owner_id
+    where d.id=p_delivery_id and d.claim_token=p_claim_token
+      and d.state='claimed' and not d.dispatch_started and d.attempt_count<6
+    for update of d;
+  if not found then return false; end if;
+
+  select o.state,o.due_at,o.expires_at,e.reason,e.valid_until,
+    s.state='active' and s.updated_at=p_device_updated_at and s.activated_at<=o.due_at as authorized,
+    o.category<>'test' and p.quiet_enabled as quiet_enabled,
+    p.quiet_start::time as quiet_start,p.quiet_end::time as quiet_end
+  into gate
+  from life_private.owner a
+  join public.push_subscriptions s on s.owner_id=a.uid and s.id=delivery.device_id
+  join public.reminder_occurrences o on o.owner_id=a.uid and o.id=delivery.occurrence_id
+  left join public.reminder_preferences p on p.owner_id=a.uid
+  cross join lateral life_private.reminder_eligibility(o,p) e
+  where a.uid=delivery.owner_id;
+  stamp := clock_timestamp();
+  if not found or delivery.lease_expires_at<=stamp or gate.due_at>stamp then return false; end if;
+  local_now := stamp at time zone 'Asia/Kolkata';
+  if gate.expires_at<=stamp or gate.state='expired' or (gate.reason is null and gate.valid_until<=stamp) then
+    outcome := 'expired';
+    gate.reason := 'expired';
+  elsif gate.authorized is not true then
+    gate.reason := 'device_unavailable';
+  elsif gate.state<>'active' then
+    gate.reason := coalesce(gate.reason,'source_changed');
+  elsif gate.reason is null and gate.quiet_enabled and (
+    (gate.quiet_start<gate.quiet_end and local_now::time>=gate.quiet_start and local_now::time<gate.quiet_end)
+    or (gate.quiet_start>gate.quiet_end and (local_now::time>=gate.quiet_start or local_now::time<gate.quiet_end))
+  ) then
+    gate.reason := 'quiet_hours';
+    resume_at := (local_now::date + gate.quiet_end
+      + case when local_now::time>=gate.quiet_end then interval '1 day' else interval '0' end)
+      at time zone 'Asia/Kolkata';
+    if resume_at>=gate.valid_until then
+      outcome := 'skipped';
+      resume_at := null;
+    else
+      outcome := 'deferred';
+    end if;
+  end if;
+  if gate.reason is not null then
+    update public.reminder_deliveries set state=outcome,reason=gate.reason,next_attempt_at=resume_at,
+      claim_token=null,lease_expires_at=null,updated_at=stamp
+      where owner_id=delivery.owner_id and id=delivery.id;
+    return false;
+  end if;
+  -- Commit the ambiguity boundary before the worker starts external I/O.
+  update public.reminder_deliveries set dispatch_started=true,attempt_count=attempt_count+1,
     last_attempt_at=stamp,updated_at=stamp
-  from life_private.owner a, public.push_subscriptions s, public.reminder_occurrences o
-  where d.owner_id=a.uid and d.id=p_delivery_id and d.claim_token=p_claim_token
-    and d.state='claimed' and not d.dispatch_started and d.lease_expires_at>stamp and d.attempt_count<6
-    and s.owner_id=d.owner_id and s.id=d.device_id and s.state='active' and s.updated_at=p_device_updated_at
-    and o.owner_id=d.owner_id and o.id=d.occurrence_id and o.state='active'
-    and o.due_at<=stamp and o.expires_at>stamp;
-  return found;
+    where owner_id=delivery.owner_id and id=delivery.id;
+  return true;
 end $$;
 
 create function public.reminder_finish(p_delivery_id uuid, p_claim_token uuid, p_state text,
