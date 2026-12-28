@@ -62,6 +62,12 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 - **ADR-030 — Network-only private workspace (SYS-002).** Embed a small generic recovery document in the worker. No Cache Storage allowlist is needed because offline recovery uses no external assets. This removes cache invalidation and credential filtering from the privacy boundary. Cold launch requires the server for access and data. Draft recovery is limited to an open, authorized window.
 - **ADR-031 — Explicit per-window upgrades.** A static build stamp makes each release visible to the native worker lifecycle. Let the user activate a waiting worker, recheck editor and save state before reloading, and leave other documents intact. This avoids a release service and cross-tab draft coordination. Old tabs may run the earlier UI until refreshed, so keep API contracts compatible during rollouts.
 
+## Phase 7B decisions · Adopted locally
+
+- **ADR-032 — One minute schedule.** Supabase Cron, pg_net and Vault invoke one authenticated Edge Function. PostgreSQL owns preferences, claims and outcomes. Vercel Hobby Cron's daily limit cannot meet minute scheduling. This introduces separate credentials, deployment and [usage monitoring](REMINDERS.md#capacity-and-cost).
+- **ADR-033 — Web Push transport.** Pin `@block65/webcrypto-web-push` 2.0.0 in the function alone. It produces encrypted request bytes and VAPID headers with Web Crypto, allowing a direct bounded fetch with redirects disabled. Keeping credentials and network I/O outside the app and database limits exposure. Web Push can delay, drop or coalesce notifications.
+- **ADR-034 — Ambiguous delivery.** Commit a dispatch marker immediately before sending. Reclaim abandoned work before that marker; stop on uncertain outcomes afterward. A crash between the marker and network send can lose a notification. This favors avoiding duplicate interruptions. Preserve a stable tag per occurrence and surface the uncertainty.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

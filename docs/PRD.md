@@ -109,7 +109,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 **Purpose and workflow.** Help the owner build consistency without logging an activity twice. Define a target and schedule, group it into morning or evening routines, log or excuse today's occurrence, then review and correct history.
 
-**Core.** Boolean and avoidance require explicit outcomes. Numeric and duration (minutes) record achieved quantities, including above target. Zero is unsuccessful. Daily or selected ISO weekdays, four routine groups and display order cover this increment. Type and start are fixed. New habits start today or later. Target, unit, weekday changes and permanent retirement start tomorrow at the earliest. Metadata changes immediately. Weekly quotas, advanced recurrence, reminders, integrations and habit summaries inside task Daily review remain deferred.
+**Core.** Boolean and avoidance require explicit outcomes. Numeric and duration (minutes) record achieved quantities, including above target. Zero is unsuccessful. Daily or selected ISO weekdays, four routine groups and display order cover this increment. Type and start are fixed. New habits start today or later. Target, unit, weekday changes and permanent retirement start tomorrow at the earliest. Metadata changes immediately. Weekly quotas, advanced recurrence, integrations and habit summaries inside task Daily review remain deferred. Phase 7B adds optional reminders on eligible days.
 
 **Calculations.** Use Asia/Kolkata days, Monday weeks and calendar months containing the selected date. Count completed scheduled days through today. Rest and excused skips are neutral; elapsed partial, failed or missing days reset the run. Today can extend the run but cannot break it before midnight. Longest is the largest run across all elapsed history including today. Retirement freezes the final run. Consistency is completions over eligible days, rounded to a whole percentage; exclude rest, excuses, future dates and unresolved today (partial or unlogged). Explicit failure counts immediately. Display N/A for 0/0. Today’s checklist includes still-open scheduled work in its count and stays separate from task progress.
 
@@ -272,6 +272,8 @@ Priority guides release order for the smallest useful capability. Advanced featu
 **P0 · Status:** sign-in, local-session sign-out, a visible sync status and fixed IST behavior exist. Journal offers a scoped metadata/content export. A settings center, whole-owner export and system management are planned.
 
 **Purpose and workflow.** Let the owner inspect access, control interruptions, adapt preferences and retrieve information. Review system health, change a preference, disconnect a service or request an export.
+
+**Phase 7B, local.** Owner account → Reminders controls only [reminder preferences and devices](AUTOMATIONS.md). Keep the master switch off by default. Ask for permission on explicit registration, show denied and unsupported states, and allow a test independent of the schedule. Keep private source content out of notifications. Report provider acceptance separately from uncertain outcomes and show the last successful scheduler run. Hosted and physical delivery require [acceptance](TESTING.md#phase-7b-verification).
 
 **Core and expansion.** Include profile, appearance, module preferences, widget customization, notifications, timezone, currency, week start, connected accounts, integration status, data export, backup status, privacy controls and session management. Add application information and storage management.
 

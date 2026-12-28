@@ -1,6 +1,31 @@
 # Automation design
 
-**Future design only.** There is no job scheduler, notification delivery system or user rule engine in the repository. The planner's visible clock and focus refresh cannot issue reliable background reminders. Until delivery is implemented and verified, use an independent reminder for critical deadlines.
+## Phase 7B reminder behavior
+
+Implemented locally for one owner. [Operator setup](REMINDERS.md) and [hosted acceptance](TESTING.md#phase-7b-verification) are separate. Keep an independent alarm for critical deadlines. The remaining general automation design below is a proposal.
+
+The database clock determines **Asia/Kolkata** dates; persisted instants use `timestamptz`. The master is off by default. Settings are versioned and apply across registered browsers. Enabling a category, turning the master back on or registering a device excludes earlier due instants. The schedule is recomputed every minute for the previous 24 hours through two minutes ahead. A delayed first run only creates still-valid occurrences within that window. Already queued work remains subject to its own expiry and source checks.
+
+| Category | Due | Suppression and expiry |
+| --- | --- | --- |
+| Planned task | Plan date and time; use the task reminder preference (09:00 initially) if time is absent. | Cancel completed or rescheduled tasks. Expire at next IST midnight. |
+| Task deadline | Subtract 0–10,080 minutes (default 30) from the external deadline. For a date-only cutoff, subtract from the configured task reminder time on that date; keep the external time empty. | Can cross midnight or a year. A timed cutoff expires after its deadline minute, a date-only cutoff at the following IST midnight. Plan and deadline can each fire. |
+| Habit | Selected ISO weekday in the latest effective rule, from start through the day before retirement, at 09:00 initially. | Suppress any recorded outcome, including failure, excuse or a partial amount. Undo to `unlogged` restores eligibility. Expire at next midnight. |
+| Morning / evening | 07:00 / 21:00 initially. | Suppress on existing `Morning` / `Day` for the date. Expire at next midnight. |
+| Weekly | Sunday 19:00 initially. | Suppress on existing `Week` dated the preceding Monday. Expire at Monday midnight. |
+| Test | Explicit per-device request, even with scheduling off or during quiet hours. | Ten minutes, no recurring rule. |
+
+Quiet hours default off, 22:00–07:00. The start is inclusive and end exclusive, including overnight. Defer until the end, or skip when expiry comes first. Disabling a category cancels pending work. A new due instant gives a changed schedule a distinct occurrence. Repeated syncs cannot replay accepted or uncertain deliveries. Source revisions are checked when scheduling; before sending the worker reads current preferences, device, schedule, completion, retirement, logs and reviews again. An edit that leaves timing and eligibility intact can keep its delivery. An edit after the final check can race an in-flight request.
+
+### Delivery and interruption
+
+Each device has one delivery per logical occurrence. Claim with `FOR UPDATE SKIP LOCKED` for three minutes, commit, re-read and check eligibility, then atomically mark dispatch with the token and device revision. No transaction spans a provider call. A lease that expires before dispatch can return to Scheduled. A lost response, timeout, network exception or expired lease after dispatch becomes **Delivery indeterminate**, with no automatic replay. An interrupted send may have reached the provider. A stable `lifeos-<occurrence UUID>` tag helps a browser replace a repeated notification; exactly-once display is impossible to guarantee.
+
+- Scheduled → Claimed → Provider accepted for 2xx. The provider can still delay, drop or suppress the message. TTL is bounded by remaining validity and one day.
+- Confirmed HTTP 408, 429 and 5xx responses permit up to six attempts, exponential delay from 60 seconds with ±20% jitter, 30-minute base cap and Retry-After bounded at one day. Recheck quiet hours and expiry. Redirects, encryption failures and other permanent errors stop as Failed. HTTP 404/410 revokes only the matching subscription revision.
+- Other outcomes: Deferred by quiet hours, Cancelled, Skipped and Expired. Work beyond the initial lookback with no existing occurrence has no history row. The history shows the latest state per delivery plus count, reason and next attempt; it is not a provider receipt archive.
+
+## Future automation proposals
 
 ## Trigger → Conditions → Actions
 

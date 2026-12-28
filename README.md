@@ -2,12 +2,14 @@
 
 [Repository](https://github.com/princekumardevs/lifeos) · [Production](https://lifeos-beta-azure.vercel.app) · [Roadmap](docs/ROADMAP.md)
 
-LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports deployment through Phase 6.1 at `75bba2e` and 19/19 independent SQL checks passing. Phase 7A is local. The 2027 milestone does not limit which years the planner supports.
+LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports deployment through Phase 6.1 at `75bba2e` and 19/19 independent SQL checks passing. Phases 7A and 7B are local. The 2027 milestone does not limit which years the planner supports.
 
 **Stack:** Next.js App Router, React, strict TypeScript, Tailwind CSS, Zod, Supabase Auth and PostgreSQL with row-level security (RLS). IndexedDB powers a development preview. GitHub Actions runs checks; Vercel hosts the app.
 
 ## Using the planner
 
+- **Owner account → Reminders** (cloud). Register each browser deliberately, send a test, check the scheduler and delivery history, then enable and save your preferred categories, IST times and quiet hours. Scheduled reminders default to off. Browser permission alone does not enable them. Keep a separate alarm for critical deadlines.
+- **Phase 7B setup:** after journal/reviews, apply [the reminders migration](supabase/migrations/202612280001_reminders.sql) once. Follow the [staging, VAPID, Edge, Vault, Cron and rollback guide](docs/REMINDERS.md) before enabling delivery. Registration requires the public VAPID key and a production-mode service worker. The worker, scheduler and credentials require separate provisioning.
 - **Goals → Add goal.** Choose a numeric target or equally weighted milestones. Enter a category or use a suggestion. Choose custom dates or fill a week, month, quarter or year around the start. Lower display orders come first. After an observation or milestone completion, start and measurement are locked; archive and create a replacement to change them. Restore from the Archived status filter.
 - **Goal details.** Record absolute values with an IST date and optional note. Correct an entry to retain its previous value in history. [Progress rules](docs/PRD.md#6-goals-and-vision-board) support either direction. Review a date range, edit milestone order and link existing tasks and habits. Open a linked name for its current record. Completing a source action leaves goal progress unchanged. Today highlights up to three next milestones.
 - **Vision board.** Choose a year, add its optional statement and open any overlapping goal. A goal with no end date continues through subsequent years. The board includes archived goals and shows current progress.

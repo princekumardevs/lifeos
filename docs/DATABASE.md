@@ -2,6 +2,22 @@
 
 Run [tasks](../supabase/migrations/202612220001_tasks.sql), [daily planning](../supabase/migrations/202612270001_daily_planning.sql), [habits](../supabase/migrations/202612270002_habits.sql), [goals](../supabase/migrations/202612270003_goals.sql) and [journal/reviews](../supabase/migrations/202612270004_journal_reviews.sql) in order on a new project. Supabase supplies `auth.users`, `auth.uid()` and roles. Confirm installed state separately.
 
+## Phase 7B reminders
+
+After journal/reviews, including on an existing Phase 7A installation, apply only [202612280001_reminders.sql](../supabase/migrations/202612280001_reminders.sql) once in one transaction. It creates five empty RLS tables and related functions and indexes, leaves prior schemas and rows in place and installs no schedule. Verify the existing singleton owner first. Rehearse backup, migration and rollback per [operations](REMINDERS.md).
+
+| Table | Contract |
+| --- | --- |
+| `reminder_preferences` | One row per owner, optimistic version, enabled instant and per-category activation boundaries, times, lead and quiet interval. An absent row projects the disabled defaults. |
+| `push_subscriptions` | Composite owner and device key, unique active SHA-256 endpoint fingerprint, activation and update instants. Up to 20 active. Revocation wipes endpoint and key material. |
+| `reminder_occurrences` | Unique `(owner_id, category, local_day, source_id, due_at)`, revision and UTC expiry. Review sources use stable category UUIDs, tests use request IDs. No source content. |
+| `reminder_deliveries` | Unique owner, occurrence and device. Composite foreign keys, sanitized outcome and reason, attempt count, token, dispatch marker and lease. Partial indexes for pending due times and expired leases. |
+| `reminder_scheduler` | Owner's last attempt and last successful completion. Success within the preceding ten minutes is healthy. |
+
+Direct grants to PUBLIC, anon, authenticated and service_role are revoked. Definer functions use an empty search path. Authenticated callers must satisfy `life_owner()` for `reminder_snapshot`, `save_reminder_settings`, `register_push_device`, `remove_push_device` and `queue_test_reminder`. The last four write idempotency receipts; registration receipts contain hashes, name and UUID only. Settings conflicts and request mismatches raise `40001`. The owner projection allows 20 devices and 50 recent delivery outcomes.
+
+Only service_role can execute the worker RPCs as an application role: `reminder_worker_state`, `reminder_sync_occurrences`, `reminder_reconcile_occurrences`, `reminder_claim`, `reminder_begin_send`, `reminder_finish`, `reminder_heartbeat`. They derive the singleton owner. Heartbeats prune occurrences due more than 30 days ago and their deliveries, plus unreferenced subscriptions revoked over 30 days ago. Private receipts follow existing retention. Include these tables in encrypted backups. After restoring, keep scheduling stopped until stale subscriptions and possible duplicate deliveries have been reviewed.
+
 ## Phase 6 upgrade order
 
 1. Rehearse on synthetic staging from both an empty project and a populated Phase 5. Confirm PostgreSQL 15+, schema, roles, function ownership, independent encrypted backup and tested recovery. Obtain release authorization separately.

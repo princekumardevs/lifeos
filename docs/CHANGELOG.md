@@ -4,10 +4,15 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 7B — Smart reminders and Web Push · local
+
+- SYS-003 and scoped SYS-001 add off-by-default reminders for tasks, habits and reviews, overnight quiet hours, browser registration, device tests, delivery history and scheduler health. The existing service worker handles generic notifications and same-origin clicks.
+- One [forward migration](DATABASE.md#phase-7b-reminders), a Deno Edge Function with a pinned Web Push dependency and a separately installed minute schedule. [Setup and rollback](REMINDERS.md) require operator authorization. Hosted delivery and [physical acceptance](TESTING.md#phase-7b-verification) remain open.
+
 ### Phase 7A — Installation, safe updates and offline recovery · local
 
 - SYS-002 adds the LifeOS manifest and branded PNGs, contextual installation, explicit per-window updates and a generic offline launch screen. The worker uses no Cache Storage. Open editors show connection loss and reconnect triggers reads only.
-- Confirmed sign-out clears the workspace and signals other listening tabs. No database, provider, dependency or environment changes. [Verification and outstanding physical checks](TESTING.md#phase-7a-verification). SYS-003 remains planned for Phase 7B.
+- Confirmed sign-out clears the workspace and signals other listening tabs. No database, provider, dependency or environment changes. [Verification and outstanding physical checks](TESTING.md#phase-7a-verification).
 
 ## Owner-reported deployment through `75bba2e`
 

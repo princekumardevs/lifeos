@@ -178,6 +178,37 @@ nav [aria-pressed="true"], .goal-nav[aria-pressed="true"], .goal-tabs [aria-pres
 .add-task span { display: none; }
 .add-task svg { width: 24px; height: 24px; }
 
+/* Reminder preferences */
+.reminders { max-width: 48rem; margin-inline: auto; }
+.reminders h2 { margin: 28px 0 8px; }
+.reminders p { margin-top: 6px; }
+.reminder-row, .reminder-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.reminder-row { padding: 12px 0; border-bottom: 1px solid var(--border); justify-content: space-between; }
+.reminder-row > :first-child { flex: 1 1 13rem; }
+.reminder-row small { margin-top: 3px; font-weight: 400; }
+.reminder-row input { width: 8.25rem; margin: 0; }
+.reminder-row .reminder-switch { min-height: 48px; gap: 14px; cursor: pointer; }
+.reminder-switch input {
+  appearance: none; flex: none; width: 40px; height: 24px; min-height: 0;
+  padding: 3px; border-radius: 16px; background: var(--surface); border: 1px solid var(--control);
+  cursor: pointer;
+}
+.reminder-switch input::before {
+  display: block; content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--secondary);
+}
+.reminder-switch input:checked { background: var(--action); border-color: var(--action); }
+.reminder-switch input:checked::before { transform: translateX(16px); background: var(--on-action); }
+.reminders fieldset > .reminder-actions { margin-top: 18px; }
+@media (max-width: 480px) {
+  .reminder-row > input, .reminder-row > .reminder-actions { margin-left: auto; }
+  .reminder-row > .reminder-actions label { justify-content: space-between; width: 100%; }
+  .reminder-row > .reminder-switch { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .reminder-switch input { appearance: auto; }
+  .reminder-switch input::before { display: none; }
+}
+
 /* Planner */
 #tasks {
   width: 100%;

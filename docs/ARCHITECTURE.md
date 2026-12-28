@@ -35,13 +35,19 @@ The browser follows OAuth redirects. The planner makes same-origin task, habit, 
 | Preview | Browser IndexedDB | Independent development data only. |
 | Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
 
-See [package manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need.
+See [package manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). The [Edge Function](../supabase/functions/reminders/index.ts) has its own Deno configuration and lockfile. Calendar/Gmail, pgvector and a general automation engine remain outside the implementation.
+
+### Reminders
+
+The authenticated cloud workspace loads [reminder settings](../app/reminders.tsx) on demand using same-origin `POST /api/reminders`. Only an opaque device UUID is saved in local storage. Subscriptions come from PushManager. The server validates the subscription and calls owner RPCs. The app never needs a privileged database key. Updates are blocked while preferences are dirty or a mutation is in flight.
+
+[Supabase Cron](REMINDERS.md) → pg_net → authenticated Edge Function → service-only RPCs → Web Push provider → existing service worker. PostgreSQL supplies the clock and authoritative source rows. The [engine](../supabase/functions/_shared/reminder-engine.ts) derives due instants, rechecks eligibility and records per-device results. Dispatch runs outside transactions; the browser can be closed. No client interval, offline queue or per-device timer drives delivery. See [states and limits](AUTOMATIONS.md).
 
 ### Installation and updates
 
 The App Router publishes the [manifest](../app/manifest.ts) at `/manifest.webmanifest`. In production [PWA controls](../app/pwa.tsx) register [the worker](../app/sw.js/route.ts) at `/sw.js` with root scope and `updateViaCache: "none"`. Next prerenders its script once per build with a build timestamp. This makes UI-only releases detectable without a version API. Browser update checks are supplemented by checks on visible return, focus or reconnect, at most once per minute.
 
-The worker handles only same-origin navigation GETs to the exact launch URL. It fetches the original request with `no-store`, preserving HTTP responses. A network exception returns a self-contained 503 with a link back to `/`. No Cache Storage operations, precaching, background sync or push listeners. Installation depends on the browser; no worker is required for normal online use.
+The worker intercepts only same-origin navigation GETs to the exact launch URL. It fetches the original request with `no-store`, preserving HTTP responses. A network exception returns a self-contained 503 with a link back to `/`. Push and notification-click listeners use fixed copy and same-origin windows. No Cache Storage operations, precaching or background sync. Installation depends on the browser; no worker is required for normal online use.
 
 On first activation the worker claims clients. A replacement waits for old windows to close or an explicit activation message. Only a requesting tab with no open dialog, save, unresolved mutation or offline signal reloads on controller change. Other tabs keep their document and receive a reload action. A failed check, registration or activation offers retry. A ten-second activation timeout cancels the reload request.
 

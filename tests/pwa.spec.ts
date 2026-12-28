@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { defaultReminderSettings, type ReminderSnapshot } from "../lib/reminders";
 
 const origin = "http://127.0.0.1:3128";
 const directory = process.env.LIFEOS_SCREENSHOTS;
@@ -261,7 +262,7 @@ test("standalone simulation hides installation and preserves keyboard, themes an
     const account = button(page, "Owner account");
     await account.press("Enter");
     await expect(button(page, "Sign out")).toBeVisible();
-    await expect(page.locator("#owner-menu button")).toHaveCount(1);
+    await expect(page.locator("#owner-menu button")).toHaveCount(2);
     await page.keyboard.press("Escape");
     await expect(account).toBeFocused();
     for (const theme of ["dark", "light"]) {
@@ -285,4 +286,150 @@ test("development preview stays independent and never registers a worker", async
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   expect(await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).toContain("lifeos-local-v1");
   await expect(page.getByText(/Install LifeOS|How to install/)).toHaveCount(0);
+});
+
+async function reminderPage(page: Page, permission: "default" | "denied" | "unsupported" = "default") {
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const key = Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url");
+  const now = "2027-01-03T02:00:00Z";
+  const snapshot: ReminderSnapshot = {
+    settings: structuredClone(defaultReminderSettings), vapidPublicKey: key,
+    devices: [{ id: crypto.randomUUID(), name: "Android Chrome", state: "active", createdAt: now, lastUsedAt: now }],
+    history: [{ category: "morning_review", localDay: "2027-01-03", dueAt: now, state: "accepted",
+      attemptCount: 1, reason: null, deviceName: "Android Chrome", updatedAt: now, nextAttemptAt: null }],
+    health: { healthy: true, lastSuccessAt: now, lastAttemptAt: now },
+  };
+  await page.addInitScript(({ permission, key }) => {
+    if (permission === "unsupported") { Reflect.deleteProperty(window, "Notification"); return; }
+    let allowed: NotificationPermission = permission;
+    Object.defineProperty(Notification, "permission", { get: () => allowed });
+    Notification.requestPermission = async () => {
+      sessionStorage.prompts = String(Number(sessionStorage.prompts || 0) + 1);
+      return allowed = "granted";
+    };
+    let active = false;
+    const subscription = {
+      options: {}, unsubscribe: async () => { active = false; sessionStorage.removed = "yes"; return true; },
+      toJSON: () => ({ endpoint: "https://fcm.googleapis.com/fcm/send/synthetic",
+        keys: { p256dh: key, auth: "A".repeat(22) } }),
+    };
+    Object.defineProperties(PushManager.prototype, {
+      getSubscription: { value: async () => active ? subscription : null },
+      subscribe: { value: async () => { active = true; return subscription; } },
+    });
+  }, { permission, key });
+  await cloud(page);
+  await controlled(page);
+  const changes = { registrations: 0, tests: 0, fail: 0 };
+  await page.route("**/api/reminders", route => {
+    if (changes.fail) return route.fulfill({ status: changes.fail });
+    const body = route.request().postDataJSON();
+    if (body.settings) snapshot.settings = { ...body.settings.item, version: snapshot.settings.version + 1 };
+    if (body.device) {
+      changes.registrations++;
+      const { id, name } = body.device.item;
+      snapshot.devices = snapshot.devices.filter(d => d.id !== id);
+      snapshot.devices.push({ id, name, state: "active", createdAt: now, lastUsedAt: null });
+    }
+    if (body.removeDevice) snapshot.devices = snapshot.devices.filter(d => d.id !== body.removeDevice.id);
+    if (body.testDevice) changes.tests++;
+    return route.fulfill({ json: snapshot });
+  });
+  await button(page, "Owner account").press("Enter");
+  await button(page, "Reminders").press("Enter");
+  await expect(page.getByRole("switch", { name: "Enable reminders" })).toBeEnabled();
+  return { snapshot, changes };
+}
+
+test("reminder preferences, conflict recovery, permission gesture, two devices and themes", async ({ page }) => {
+  const { snapshot, changes } = await reminderPage(page);
+  const master = page.getByRole("switch", { name: "Enable reminders" });
+  await expect(master).not.toBeChecked();
+  await master.press("Space");
+  await page.getByRole("switch", { name: "Quiet hours" }).click();
+  await page.getByLabel("To", { exact: true }).fill("22:00");
+  await expect(button(page, "Save settings")).toBeDisabled();
+  await page.getByLabel("To", { exact: true }).fill("06:00");
+  await page.getByLabel("Deadline lead in minutes").fill("45");
+  changes.fail = 409;
+  await button(page, "Save settings").click();
+  await expect(page.getByText(/Settings changed elsewhere/)).toBeVisible();
+  await expect(master).toBeChecked();
+  changes.fail = 0;
+  await button(page, "Save settings").click();
+  await expect(page.getByText("Reminder settings saved.")).toBeVisible();
+  expect(snapshot.settings.taskDeadline.leadMinutes).toBe(45);
+  expect(await page.evaluate(() => sessionStorage.prompts)).toBeUndefined();
+  await button(page, "Register this device").click();
+  await expect(page.getByText("This browser is registered.")).toBeVisible();
+  await button(page, "Reconnect device").click();
+  await expect(button(page, "Send test")).toHaveCount(2);
+  await button(page, "Send test").last().click();
+  await expect(page.getByText(/Test queued/)).toBeVisible();
+  expect(changes).toMatchObject({ tests: 1, registrations: 2 });
+  expect(await page.evaluate(() => sessionStorage.prompts)).toBe("1");
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("googleapis");
+  await expect(page.getByText("Provider accepted", { exact: true })).toBeVisible();
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 844 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(() => scrollTo(0, 0));
+      expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBe(width);
+      if (directory) {
+        await page.screenshot({ path: `${directory}/reminders-${width}-${theme}.png`, fullPage: width >= 768, animations: "disabled" });
+        if (width < 768) {
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+          await page.screenshot({ path: `${directory}/devices-${width}-${theme}.png`, animations: "disabled" });
+        }
+      }
+      await page.locator(".theme-switch").click();
+    }
+  }
+  await button(page, "Remove").first().click();
+  await expect(button(page, "Remove")).toHaveCount(1);
+  expect(await page.evaluate(() => sessionStorage.removed)).toBeUndefined();
+  await button(page, "Remove").click();
+  await expect(page.getByText(/No registered devices/)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.removed)).toBe("yes");
+});
+
+for (const state of ["denied", "unsupported"] as const) {
+  test(`reminders show ${state} permission without prompting and clear on access loss`, async ({ page }) => {
+    const { changes } = await reminderPage(page, state);
+    await expect(page.getByText(`Permission: ${state}`)).toBeVisible();
+    await expect(button(page, "Register this device")).toBeDisabled();
+    expect(await page.evaluate(() => sessionStorage.prompts)).toBeUndefined();
+    changes.fail = 401;
+    await button(page, "Refresh reminders").click();
+    await expect(page.getByText("Sign in to LifeOS")).toBeVisible();
+    await expect(page.locator(".reminders")).toHaveCount(0);
+  });
+}
+
+test("only confirmed logout unsubscribes the current reminder device", async ({ page }) => {
+  const { snapshot } = await reminderPage(page);
+  await button(page, "Register this device").click();
+  await expect(page.getByText("This browser is registered.")).toBeVisible();
+  const ids: (string | null)[] = [];
+  await page.route("**/auth", route => {
+    ids.push(new URLSearchParams(route.request().postData()!).get("device"));
+    return route.fulfill({ status: ids.length === 1 ? 503 : 204 });
+  });
+  await button(page, "Owner account").click();
+  await button(page, "Sign out").click();
+  await expect(page.getByText(/Sign-out could not be confirmed/)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.removed)).toBeUndefined();
+  await button(page, "Owner account").click();
+  await button(page, "Sign out").click();
+  await expect(page.getByText("Sign in to LifeOS")).toBeVisible();
+  expect(ids).toEqual([snapshot.devices[1].id, snapshot.devices[1].id]);
+  await expect.poll(() => page.evaluate(() => sessionStorage.removed)).toBe("yes");
+  expect(await page.evaluate(() => localStorage.getItem("lifeos-push-device"))).toBeNull();
+});
+
+test("reminder origin check precedes authorization and disallows caching", async ({ request }) => {
+  const response = await request.post(origin + "/api/reminders", { headers: { Origin: "https://other.invalid" }, data: {} });
+  expect(response.status()).toBe(403);
+  expect(response.headers()["x-lifeos-error"]).toBe("origin");
+  expect(response.headers()["cache-control"]).toContain("no-store");
 });

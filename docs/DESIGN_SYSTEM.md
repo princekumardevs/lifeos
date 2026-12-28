@@ -14,6 +14,8 @@
 
 ## Direction
 
+**Reminders.** Keep the page inside Owner account, preserving the phone dock and desktop sidebar. Use labelled keyboard switches, native time and number fields, explicit save/discard, quiet-hour boundaries, device actions and plain-text scheduler and delivery states. Keep lock-screen copy generic. Permission prompts require a user gesture.
+
 Aim for a premium, minimal, modern monochrome workspace. Make the next action obvious through alignment, typography and contrast. Use one clear page title, a compact action area and a continuous list where items are comparable. Give each dashboard element a question it answers. Prefer useful content over card grids, decorative gradients, dull colored panels, random emoji and large blank regions. Avoid nested rounded boxes, chopped edges, misaligned controls and generic dashboard templates.
 
 Study interaction principles: Linear's keyboard efficiency, Vercel's hierarchy, Raycast's command discovery, Things 3's quick capture, Nothing OS's restrained geometry and GitHub's information density. Develop original components and assets. Do not copy brand marks, protected visuals or entire interfaces.

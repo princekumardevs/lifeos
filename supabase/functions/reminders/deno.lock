@@ -1,0 +1,22 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@block65/webcrypto-web-push@2.0.0": "2.0.0"
+  },
+  "npm": {
+    "@block65/webcrypto-web-push@2.0.0": {
+      "integrity": "sha512-BMrw8hABq5krABWPy3zFJvBC73HeRkyT/GTZ2AD7wqzo9hd9vO56MstBqjGMIxIw3e4lbRUbYxgihCcfhoTI2g==",
+      "dependencies": [
+        "uint8array-extras"
+      ]
+    },
+    "uint8array-extras@1.6.0": {
+      "integrity": "sha512-8iAasVS4wUx0gPLjH8Xtz2PeDzTSiy8QiLGu2DT3X5GU+egFEQhpnbtkehbAwjvDcxIERmCYcysiODFmE3Ud0Q=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@block65/webcrypto-web-push@2.0.0"
+    ]
+  }
+}

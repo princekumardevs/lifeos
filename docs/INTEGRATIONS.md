@@ -1,6 +1,6 @@
 # Integration contracts
 
-Only Google identity through Supabase Auth is implemented as a user-facing provider connection. GitHub repository hosting and CI are development tools. All other flows below are proposals. No external API path, provider approval, allowance or service availability is assumed.
+Google identity through Supabase Auth and the local Phase 7B Web Push implementation are the current user-facing integrations. GitHub repository hosting and CI are development tools. Other flows below are proposals. Verify live provider configuration separately.
 
 ## Shared requirements for future adapters
 
@@ -66,9 +66,11 @@ Only Google identity through Supabase Auth is implemented as a user-facing provi
 | Disconnect and privacy | Remove grants and subscription state, stop jobs, remove inaccessible cached metadata and protect private project names. Keep owner-created references private. |
 | Cost and limits | Check API quotas, account plan and polling overhead. A repository's deployment metadata may be incomplete. Avoid duplicating GitHub's issue management. |
 
-### Web Push · Planned
+### Web Push · In progress
 
-| Concern | Proposed contract |
+Android Chrome and Windows Chrome/Edge are the acceptance targets. [Provisioning](REMINDERS.md) uses one Supabase Cron job, pg_net, Vault, one Deno Edge Function and VAPID. Browser subscriptions remain per origin and browser profile. Use **Reconnect device** after key rotation, a replaced subscription or changed site settings. Refresh shows server registration and current permission separately. Remote removal clears server secrets; only that browser can unsubscribe locally.
+
+| Concern | Local contract |
 | --- | --- |
 | Purpose and ownership | Deliver optional reminders. LifeOS owns schedules, preferences and delivery attempts. The browser and push service own subscription availability and transport. |
 | Permissions and flow | Require HTTPS, a service worker, explicit owner action and browser notification permission per device. Authenticate subscription registration with the owner session and push requests with protected application server credentials such as VAPID. |

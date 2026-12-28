@@ -115,6 +115,37 @@ Use the existing synthetic loopback configuration. [Worker tests](../tests/pwa.t
 2. Go offline during an edit and save. Verify stale feedback, no confirmation and no queued write. Reconnect and explicitly retry, checking receipt identity and a single committed version. Relaunch offline for the generic screen, then reconnect. Test provider expiry while disconnected and access removal on the next authorized check. Test sign-out across tabs, back navigation and resume.
 3. Leave a second editor open and publish another staging build. Check one requested reload, preserved work in other windows, registration failure/retry, unchanged unrelated caches and absence of private Cache Storage entries. Inspect response headers on `/`, `/sw.js`, OAuth and API paths. Rehearse rollback before release.
 
+### Phase 7B verification
+
+Windows, Node 26.15.1, headless Chromium, Deno 2.9.10 and isolated PostgreSQL 17.12. **77 Node + 43 Chromium = 120 passed**, including the prior 62 + 38. No skips or failures. Two additional Deno tests passed. Lint, typecheck, build and whitespace checks passed. No hosted project, production accounts, keys, push endpoints or scheduler used.
+
+- [Node/SQL](../tests/reminders.test.mjs): populated upgrade, RLS and grants, auth and failures, input bounds, versions, receipt replay and sanitization, replacement, revocation, activation, source suppression, lease recovery, stale tokens, lost outcomes, expiry, retention and heartbeat. [Engine](../tests/reminder-engine.test.mjs): IST rollover, quiet hours, date-only fields, separate plan/cutoff, weekday and period, fresh reads, retries, time budget, TTL and stable payloads.
+- [Browser](../tests/pwa.spec.ts): built app and real local service-worker registration, mocked owner API and PushManager, explicit permission gesture, denied and unsupported states, keyboard, settings conflict, independent devices, removal, logout, origin and session loss. [VM worker](../tests/pwa.test.mjs): generic copy, invalid messages, stable tags, same-origin focus or root opening, no private interception. Set `LIFEOS_SCREENSHOTS` outside Git for 320, 390 and 1440 px dark/light captures and phone device/history views.
+- Native test from the repository root (PowerShell, optional dependency outside the checkout). Use a new empty temporary directory and free loopback port 55479. The [script](../tests/reminder-concurrency.mjs) starts its own cluster, applies the chain to synthetic records, uses two open transactions and shuts it down. Observed two disjoint batches of five; after one commit and one rollback only the five rolled-back rows could be reclaimed.
+
+```powershell
+$tmp = Join-Path $env:TEMP "lifeos-reminder-pg"
+npm install --prefix $tmp embedded-postgres@17.12.0-beta.19 pg --no-audit --no-fund
+node tests/reminder-concurrency.mjs $tmp
+```
+
+- Edge checks use the function's Deno configuration and lockfile. [Tests](../supabase/functions/reminders/worker_test.ts) generate ephemeral synthetic keys and execute the handler, real VAPID signing and aes128gcm encryption, 4,096-byte encrypted body, blocked destinations and redirects, bounded payloads, HTTP failure and scheduler authentication checks. Transport is mocked. A deliberate missing-key case emits the fixed failure log. The built browser assets were checked for the service-role, scheduler and private key variable names and worker-only RPC names. None were found.
+
+```powershell
+npx deno lint supabase/functions
+Push-Location supabase/functions/reminders
+npx deno check --frozen index.ts
+npx deno test --frozen worker_test.ts
+Pop-Location
+```
+
+**Open release gates (SYS-003).** Local Deno does not establish compatibility with the hosted Supabase Edge Runtime or its gateway. Docker was unavailable. Follow [the operator guide](REMINDERS.md) on an authorized synthetic staging project. Capture sanitized evidence only, separately for Android Chrome, Windows Chrome and Windows Edge. Record version, build, IST due time, queue and acceptance time, observed display and click result.
+
+1. Confirm migration preservation, actual grants and PostgREST, secret isolation, no private caches or logs, rejection of anonymous/wrong-token requests and heartbeat after two scheduled runs. Disable and restart the job; demonstrate stale health after ten minutes and recovery. Measure usage, latency, CPU and concurrency.
+2. Verify no prompt on open, dismiss/deny, browser settings recovery, grant, register twice, endpoint replacement, reconnect, test and remote removal. Check generic lock-screen copy with the site foregrounded, closed, installed, locked, offline and after reconnect. Compare provider acceptance with observed display. Check battery saver, OS notification settings and focus modes.
+3. Test timed and date-only plans and deadlines, lead across midnight, completed and edited tasks, habit retirement/logging and saved reflections including Sunday–Monday. Check overnight deferral, expiry, delayed invocation, concurrent runs, provider revocation and an uncertain response without a duplicate. Use controlled faults in staging.
+4. Verify clicks with an open draft, closed app and signed-out session. Confirm no cross-origin navigation. Test logout with two tabs and two devices, clearing only the originating registration; verify another device still works. Rehearse waiting worker upgrades, interrupted saves, network loss, permission loss, key rotation, scheduler disable and rollback. Retain the [Phase 7A gates](#phase-7a-verification).
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.

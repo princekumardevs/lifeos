@@ -113,9 +113,9 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 - **SYS-002:** local implementation includes standalone installation, a network-only workspace, generic launch recovery, explicit per-window updates and reconnect reads. No offline cloud writes or database changes.
 - **Exit:** [local Chromium evidence and device checklist](TESTING.md#phase-7a-verification). Verify HTTPS installation, OAuth, launch, upgrade, privacy and resume on Android Chrome and Windows Chrome/Edge before closing.
 
-### Phase 7B — Notifications and reminder reliability · Planned
+### Phase 7B — Notifications and reminder reliability · In progress
 
-- **Objective and scope:** SYS-003 remains pending. Support device preferences, reminder scheduling, delivery history and recovery from delayed jobs.
+- **Objective and scope:** SYS-003 and only the reminder subset of SYS-001 are implemented locally. Owner account → Reminders covers plans, deadlines, habits, reflections and weekly reviews. See [behavior](AUTOMATIONS.md) and [rollout](REMINDERS.md). Recurring tasks and general automations remain separate.
 - **Dependencies and boundary:** stable shell, reliable time rules, explicit permissions and feasible scheduling. Keep private responses out of caches. Offline cloud writes need a separate design.
 - **Acceptance and verification:** test installation and updates on Android, permission denial, quiet hours, expiry, duplicate delivery, revocation, offline resume and service worker upgrades.
 - **Risk and exit:** operating systems may suppress notifications. Exit with measured delivery behavior, visible failures and a documented fallback for critical deadlines.

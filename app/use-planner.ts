@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { localData } from "../lib/local";
 import { cloudData, createSync, initialState } from "../lib/sync";
 import { ist } from "../lib/tasks";
+import { currentDevice, disconnectDevice } from "./push-device";
 
 export function usePlanner(local: boolean) {
   const [clock, setClock] = useState<Date | null>(null);
@@ -10,6 +11,7 @@ export function usePlanner(local: boolean) {
   const [offline, setOffline] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
   const sessions = useRef<BroadcastChannel | null>(null);
   const controller = useRef<ReturnType<typeof createSync> | null>(null);
   useEffect(() => {
@@ -70,8 +72,11 @@ export function usePlanner(local: boolean) {
     setSigningOut(true);
     setLogoutFailed(false);
     try {
+      const device = currentDevice();
+      const body = new URLSearchParams({ logout: "" });
+      if (device) body.set("device", device);
       const response = await fetch("/auth", {
-        method: "POST", body: new URLSearchParams({ logout: "" }), cache: "no-store",
+        method: "POST", body, cache: "no-store",
         headers: { Prefer: "return=minimal" }, redirect: "manual",
       });
       if (response.status !== 204) {
@@ -80,11 +85,13 @@ export function usePlanner(local: boolean) {
       }
       controller.current?.loseAccess(401);
       sessions.current?.postMessage("signed-out");
+      setCleanupFailed(response.headers.get("X-LifeOS-Device") === "unconfirmed");
+      if (device) await disconnectDevice().catch(() => setCleanupFailed(true));
     } catch {
       setLogoutFailed(true);
     } finally {
       setSigningOut(false);
     }
   }
-  return { clock, state, controller, offline, signingOut, logoutFailed, signOut };
+  return { clock, state, controller, offline, signingOut, logoutFailed, cleanupFailed, signOut };
 }
