@@ -57,6 +57,11 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 - **ADR-028 — Shared, inspectable review evidence.** Compute task, habit and goal inputs in one invoker SQL function for a canonical IST period and reuse the same task activity, effective-dated habit rules and goal observation rules as the source modules. Store source rows and dated aggregates, not a rendered summary or AI interpretation; compute ratios and combined habit consistency in shared rules mirrored in preview storage. Evidence omits journal writing and task titles but keeps habit/goal definitions needed to explain figures. Preview and SQL are checked against synthetic cases. Reconsider when more sources or large histories justify separate projections (REL-008).
 - **ADR-029 — Lazy, explicit journal export.** Export defaults to metadata only and issues no query until Prepare export is submitted; options travel in the POST body and stale results hide whenever the form differs from applied options. Entry text, writing and evidence enter only through explicit content selection, and download uses a local Blob with no extra library. Trade-off is an explicit resubmit when options change and a single JSON format. Revisit for whole-owner portability (REL-007) or richer retention needs.
 
+## Phase 7A decisions · Adopted locally
+
+- **ADR-030 — Network-only private workspace (SYS-002).** Embed a small generic recovery document in the worker. No Cache Storage allowlist is needed because offline recovery uses no external assets. This removes cache invalidation and credential filtering from the privacy boundary. Cold launch requires the server for access and data. Draft recovery is limited to an open, authorized window.
+- **ADR-031 — Explicit per-window upgrades.** A static build stamp makes each release visible to the native worker lifecycle. Let the user activate a waiting worker, recheck editor and save state before reloading, and leave other documents intact. This avoids a release service and cross-tab draft coordination. Old tabs may run the earlier UI until refreshed, so keep API contracts compatible during rollouts.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

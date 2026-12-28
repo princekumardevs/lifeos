@@ -4,6 +4,15 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 7A — Installation, safe updates and offline recovery · local
+
+- SYS-002 adds the LifeOS manifest and branded PNGs, contextual installation, explicit per-window updates and a generic offline launch screen. The worker uses no Cache Storage. Open editors show connection loss and reconnect triggers reads only.
+- Confirmed sign-out clears the workspace and signals other listening tabs. No database, provider, dependency or environment changes. [Verification and outstanding physical checks](TESTING.md#phase-7a-verification). SYS-003 remains planned for Phase 7B.
+
+## Owner-reported deployment through `75bba2e`
+
+Phases 6 and 6.1 were reported deployed with independent SQL verification 19/19. The original local entries below describe their pre-deployment state.
+
 ### Phase 6.1 — Journal reliability · local
 
 - Corrected the unapplied Phase 6 migration and local preview. Live and explicitly refreshed reviews retain milestone completions after archive and before the goal's planned start. Archived steps remain ineligible as next actions. Frozen evidence and prior revisions stay intact.

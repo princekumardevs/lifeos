@@ -87,15 +87,18 @@ export function useModule<Item, Snapshot>(
       void run();
     };
     // A day rollover can arrive while yesterday's save is still in flight.
-    const timer = setTimeout(() => {
+    function refresh() {
       if (writing.current) afterSave.current = run;
       else void run();
-    }, 0);
+    }
+    const timer = setTimeout(refresh, 0);
+    window.addEventListener("online", refresh);
     window.addEventListener("focus", resume);
     window.addEventListener("pageshow", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("online", refresh);
       if (!writing.current) active.current?.abort();
       window.removeEventListener("focus", resume);
       window.removeEventListener("pageshow", resume);

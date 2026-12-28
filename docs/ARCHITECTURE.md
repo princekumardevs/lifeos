@@ -35,7 +35,15 @@ The browser follows OAuth redirects. The planner makes same-origin task, habit, 
 | Preview | Browser IndexedDB | Independent development data only. |
 | Verification | Node test runner, PGlite, Playwright, ESLint, TypeScript, GitHub Actions | Synthetic local coverage; see [testing](TESTING.md). |
 
-See [manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need. No service worker or PWA installation flow exists.
+See [package manifest](../package.json), [lockfile](../package-lock.json) and [TypeScript options](../tsconfig.json). **Future options:** shadcn/ui components, Motion and Recharts are absent; no Google API client library for Calendar/Gmail or Web Push package is installed. Supabase Cron, Edge Functions and pgvector have no implementation or provisioning in this repository. Reassess each against a demonstrated need.
+
+### Installation and updates
+
+The App Router publishes the [manifest](../app/manifest.ts) at `/manifest.webmanifest`. In production [PWA controls](../app/pwa.tsx) register [the worker](../app/sw.js/route.ts) at `/sw.js` with root scope and `updateViaCache: "none"`. Next prerenders its script once per build with a build timestamp. This makes UI-only releases detectable without a version API. Browser update checks are supplemented by checks on visible return, focus or reconnect, at most once per minute.
+
+The worker handles only same-origin navigation GETs to the exact launch URL. It fetches the original request with `no-store`, preserving HTTP responses. A network exception returns a self-contained 503 with a link back to `/`. No Cache Storage operations, precaching, background sync or push listeners. Installation depends on the browser; no worker is required for normal online use.
+
+On first activation the worker claims clients. A replacement waits for old windows to close or an explicit activation message. Only a requesting tab with no open dialog, save, unresolved mutation or offline signal reloads on controller change. Other tabs keep their document and receive a reload action. A failed check, registration or activation offers retry. A ten-second activation timeout cancels the reload request.
 
 ## Goals and linked actions
 
@@ -87,7 +95,7 @@ Development uses [separate IndexedDB storage](../lib/local-habits.ts) `lifeos-ha
 
 ### Authentication
 
-`POST /auth` checks readiness and exact `Origin`. [Sign-in](../app/auth/route.ts) starts Google OAuth via Supabase, using the app callback. Google redirects to Supabase, which redirects to [GET /auth/callback](../app/auth/callback/route.ts). The handler exchanges the PKCE code for a session, verifies `getUser()`, Google provider, confirmed owner email and `life_owner()`, then redirects with 303. Access denial at callback triggers local sign-out. Failure redirects use fixed notices. Posting a `logout` field signs out the local session.
+`POST /auth` checks readiness and exact `Origin`. [Sign-in](../app/auth/route.ts) starts Google OAuth via Supabase, using the app callback. Google redirects to Supabase, which redirects to [GET /auth/callback](../app/auth/callback/route.ts). The handler exchanges the PKCE code for a session, verifies `getUser()`, Google provider, confirmed owner email and `life_owner()`, then redirects with 303. Access denial at callback triggers local sign-out. Failure redirects use fixed notices. Posting a `logout` field signs out the local session. The workspace requests `Prefer: return=minimal` and treats only a private 204 as confirmed. It clears access and sends a content-free sign-out signal to other tabs via BroadcastChannel where supported. Ordinary form posts retain the redirect flow.
 
 Each task request creates a server client using the request cookie jar. The adapter writes refreshed cookies when supplied by Supabase. Both reads and writes repeat authorization. The database independently enforces UUID ownership. [Security](SECURITY.md) covers the different guarantees at each layer.
 
@@ -130,7 +138,7 @@ The planner assigns a permanent UUID when it opens a new draft; toggling uses th
 
 - `focus`, `pageshow` and visible `visibilitychange` update the clock and request a read unless busy or within three seconds of the previous focus request. The 15-second visible timer also refreshes on IST date rollover. Manual refresh can supersede a read. There is no background polling or real-time subscription.
 - The controller aborts superseded reads and checks request identity even when cancellation is ignored. Saves supersede reads and block competing work. Disposal invalidates pending responses. An older-history read appends unseen IDs without advancing **Last sync**. Only a successful full read or save advances it.
-- Cloud fetch uses `cache: "no-store"`; task and auth handlers return private, no-store responses including handled failures and redirects. Current cloud data and drafts live in memory. Keep private responses out of shared caches and any future service worker cache.
+- Cloud fetch uses `cache: "no-store"`; task and auth handlers return private, no-store responses including handled failures and redirects. Current cloud data and drafts live in memory. An `online` event requests fresh authorized task and visible module reads even within the focus debounce period. A read waits for any in-flight save in that module. Only an explicit retry can resend a failed change.
 - First-load failure offers retry without a false empty day. A failed refresh keeps the last list and warns that it may be stale. Failed saves can be retried while pending. A genuine access loss unmounts private UI, including drafts, and clears pending state.
 
 | Task HTTP status | Interpretation and handling |

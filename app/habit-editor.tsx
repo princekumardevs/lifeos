@@ -3,6 +3,7 @@ import { daily, habitItem, kinds, measured, routines, ruleOn, weekdays,
   type Habit, type HabitItem, type HabitLog, type Outcome } from "../lib/habits";
 import { shift } from "../lib/tasks";
 import type { HabitState } from "./use-habits";
+import { EditorConnection } from "./pwa";
 
 export type HabitDraft = { mode: "create" } | { mode: "edit" | "retire"; habit: Habit }
   | { mode: "log"; habit: Habit; day: string; log?: HabitLog };
@@ -133,6 +134,7 @@ export function HabitEditor({ draft, state, close }: {
         </fieldset>
       </div>
       <footer>
+        <EditorConnection />
         {discard ? <>
           <p role="alert">Discard unsaved changes?</p>
           <div className="actions">

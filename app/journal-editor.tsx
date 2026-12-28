@@ -4,6 +4,7 @@ import {
 } from "../lib/journal";
 import { labels, prompts, range, type Period } from "../lib/reviews";
 import type { JournalState } from "./use-journal";
+import { EditorConnection } from "./pwa";
 
 export type JournalDraft =
   | { mode: "entry"; row?: EntryRow }
@@ -176,6 +177,7 @@ export function JournalEditor({ draft, today, state, close }: {
         </fieldset>
       </div>
       <footer>
+        <EditorConnection />
         {discard ? <>
           <p>Discard unsaved changes?</p>
           <div className="actions"><button type="button" onClick={cancel}>Keep editing</button>

@@ -141,7 +141,11 @@ button:active:enabled { transform: scale(0.98); }
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px;
+  max-width: min(18rem, calc(100vw - 24px - var(--left) - var(--right)));
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top) - var(--bottom));
 }
+#owner-menu button { width: 100%; justify-content: flex-start; }
+#owner-menu p { padding: 8px 16px; }
 #owner-menu:popover-open { animation: appear 140ms ease-out; }
 nav {
   position: fixed;

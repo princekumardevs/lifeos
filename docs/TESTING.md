@@ -101,6 +101,20 @@ A separate in-memory PGlite check saved an incomplete snapshot with the original
 
 A materialized CTE runs a goal write before a direct evidence read in one SQL statement. The original function saw the new goal. The corrected function uses the statement snapshot and timestamp; the next save and live read both see the goal. This single-connection check complements owner, non-owner and anonymous access tests. Verify concurrent source commits during capture on separate staging connections before release.
 
+### Phase 7A verification
+
+Local environment: Windows, Node 26.15.1, headless Chromium 161.0.8219.4. Lint, standalone typecheck, production build and whitespace checks passed. **62 Node + 38 Chromium = 100 passed, 0 failed, 0 skipped**, retaining the original 90 cases. Two successive production builds emitted distinct worker timestamps. A pixel check of the opaque maskable PNG placed the furthest mark edge within 198px of center (204.8px safe radius).
+
+Use the existing synthetic loopback configuration. [Worker tests](../tests/pwa.test.mjs) exercise the generated fetch handler, including API, callback, query, cross-origin, method, asset and HTTP error boundaries. [Sync tests](../tests/sync.test.mjs) cover reconnect during an in-flight mutation and expiry clearing retry data.
+
+[Chromium tests](../tests/pwa.spec.ts) exercise the built manifest, PNG sizes, metadata, real worker registration, controlled offline launch and retry, cache inventory, failed saves, fresh reads, session loss, local sign-out and preview isolation. The two-tab case changes the worker script URL on the same scope to trigger the real waiting lifecycle. It counts documents, checks save and error guards and preserves the other tab's open draft. Registration failure, installation prompt and standalone display detection are simulated. Set `LIFEOS_SCREENSHOTS` outside Git and run `npm run e2e -- tests/pwa.spec.ts` for synthetic captures in both themes at 320, 360, 390, 768 and 1440 CSS px.
+
+**Pending device acceptance (SYS-002):** rehearse with synthetic data on one authorized HTTPS staging origin. Record OS, browser version, build and outcome separately for Android Chrome, Windows Chrome and Windows Edge.
+
+1. Install from the [browser or contextual control](../README.md#install-update-and-reconnect). Inspect launcher and mask cropping, launch standalone, verify signed-out privacy, Google return, theme, keyboard and safe areas in portrait, landscape and resized windows.
+2. Go offline during an edit and save. Verify stale feedback, no confirmation and no queued write. Reconnect and explicitly retry, checking receipt identity and a single committed version. Relaunch offline for the generic screen, then reconnect. Test provider expiry while disconnected and access removal on the next authorized check. Test sign-out across tabs, back navigation and resume.
+3. Leave a second editor open and publish another staging build. Check one requested reload, preserved work in other windows, registration failure/retry, unchanged unrelated caches and absence of private Cache Storage entries. Inspect response headers on `/`, `/sw.js`, OAuth and API paths. Rehearse rollback before release.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.

@@ -72,6 +72,23 @@ test("focus bursts coalesce and disposal prevents late updates", async () => {
   await pending;
   assert.equal(updates.length, length);
 });
+test("reconnecting during an unconfirmed write only refreshes reads, then expiry clears retry data", async () => {
+  const { sync, queue, state } = await loaded();
+  const save = sync.save(edited);
+  sync.reconnect();
+  sync.reconnect();
+  assert.equal(queue.length, 1);
+  queue.shift().reject(new TypeError("offline"));
+  assert.equal(await save, false);
+  assert.equal(state().save, "failed");
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].change, undefined);
+  queue.shift().reject(new RequestFailure(401));
+  await Promise.resolve();
+  assert.equal(state().phase, "signedOut");
+  assert.equal(state().data, null);
+  assert.equal(sync.retry(), undefined);
+});
 test("initial failure has no data or empty success; retry recovers and clears error", async () => {
   const { sync, queue, state } = fixture();
   const read = sync.refresh();

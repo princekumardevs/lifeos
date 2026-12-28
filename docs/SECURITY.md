@@ -16,6 +16,12 @@ One Google identity can access one private workspace. Protect against other sign
 
 On a current request's 401 or access-denied 403, [sync](../lib/sync.ts) clears private state and retry data; the workspace and draft unmount. An origin-specific task write 403 preserves the existing authorized workspace and reports a blocked save. Service errors retain previously loaded results with a stale warning. The client discovers loss of access on a request; there is no continuous revocation listener. [Error mapping](ARCHITECTURE.md#synchronization-caching-and-failure-handling) and [open checks](BACKLOG.md) cover recovery.
 
+### Installed app and offline privacy
+
+Installation adds a public launcher and worker. `/sw.js` performs no Cache Storage reads, writes or deletions. There are no LifeOS worker caches to retire. Any future cleanup must enumerate only obsolete LifeOS-owned names. Authenticated HTML, API traffic, session cookies, redirects, OAuth callbacks and query strings never become offline content. The exact root navigation fallback is generated from constant text with restrictive CSP and `private, no-store`. A first visit without an active worker may show the browser's own network error.
+
+An offline window can still display previously authorized data. It cannot detect server-side revocation until a request reaches the server. Lock the device when away. Confirmed local logout clears pending changes, results and open editors and signals other listening same-origin tabs without identifiers or content. Failed logout is unconfirmed: stay on the device and retry online. Suspended windows must recheck on resume. The worker cannot sign in, deliver mutations or convert a cloud session to IndexedDB preview. Verify actual device behavior using [synthetic staging](TESTING.md#phase-7a-verification).
+
 ### Habits
 
 `POST /api/habits` applies the same configured origin, confirmed Google owner, registered UUID, private no-store and session-loss policy to reads and writes. Names, descriptions, values, corrections and request IDs travel in bodies. Exclude them from diagnostics, analytics, screenshots and URLs. Use synthetic preview data only. Verify platform request and SQL logging settings before deployment. Receipts and correction history contain sensitive historical values; retention review remains open.

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, Flag, History, LoaderCircle } from "lucide-react";
 import { categories, priorities, task, zone, type Activity, type Task } from "../lib/tasks";
+import { EditorConnection } from "./pwa";
 import type { SyncState } from "../lib/sync";
 
 const fields = {
@@ -128,6 +129,7 @@ export function TaskEditor({ item, state, save, cancel, loadHistory }: {
           </fieldset>
         </div>
         <footer hidden={history}>
+          <EditorConnection />
           {discard ? <>
             <p role="alert">Discard unsaved changes?</p>
             <div className="actions">

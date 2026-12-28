@@ -48,6 +48,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
   let active: AbortController | undefined;
   let pending: Change | undefined;
   let lastFocus = -Infinity;
+  let reconnectPending = false;
   let disposed = false;
   let options: Partial<Query> = {};
 
@@ -60,6 +61,7 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
     active?.abort();
     active = undefined;
     pending = undefined;
+    reconnectPending = false;
     options = {};
     update({ ...initialState, phase: status === 401 ? "signedOut" : "forbidden" });
   }
@@ -118,7 +120,10 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
     } finally {
       if (active === controller) {
         active = undefined;
-        if (state.data && started !== ist() && !options.day) void run();
+        if (reconnectPending || (state.data && started !== ist() && !options.day)) {
+          reconnectPending = false;
+          void run();
+        }
       }
     }
   }
@@ -126,6 +131,10 @@ export function createSync(request: Transport, notify: (s: SyncState) => void) {
   return {
     loseAccess,
     refresh: () => run(),
+    reconnect() {
+      if (state.save === "saving") reconnectPending = true;
+      else return run();
+    },
     select(next: Partial<Query>) {
       if (state.save === "saving") return;
       options = next;

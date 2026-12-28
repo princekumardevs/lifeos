@@ -107,9 +107,15 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 - **Acceptance and verification:** check backdating, revisions, period boundaries, frozen and refreshed evidence, denied access, export selection and omitted journal content. [Local results](TESTING.md#phase-6-local-verification) passed lint, typecheck, build, Node and browser suites; hosted checks remain open.
 - **Risk and exit:** sensitive text can leak through derived views. Exit after verifying private writing, review and recovery paths on hosted infrastructure and real devices.
 
-### Phase 7 — PWA, notifications and reminder reliability · Planned
+### Phase 7A — Installation, safe updates and offline recovery · In progress
 
-- **Objective and scope:** support installability, device preferences, reminder scheduling, delivery history and recovery from delayed jobs.
+- **Baseline:** the owner reports Phase 6 and 6.1 deployed through `75bba2e`, with 19/19 independent SQL checks passing. Earlier phase notes above describe their original local release gates.
+- **SYS-002:** local implementation includes standalone installation, a network-only workspace, generic launch recovery, explicit per-window updates and reconnect reads. No offline cloud writes or database changes.
+- **Exit:** [local Chromium evidence and device checklist](TESTING.md#phase-7a-verification). Verify HTTPS installation, OAuth, launch, upgrade, privacy and resume on Android Chrome and Windows Chrome/Edge before closing.
+
+### Phase 7B — Notifications and reminder reliability · Planned
+
+- **Objective and scope:** SYS-003 remains pending. Support device preferences, reminder scheduling, delivery history and recovery from delayed jobs.
 - **Dependencies and boundary:** stable shell, reliable time rules, explicit permissions and feasible scheduling. Keep private responses out of caches. Offline cloud writes need a separate design.
 - **Acceptance and verification:** test installation and updates on Android, permission denial, quiet hours, expiry, duplicate delivery, revocation, offline resume and service worker upgrades.
 - **Risk and exit:** operating systems may suppress notifications. Exit with measured delivery behavior, visible failures and a documented fallback for critical deadlines.

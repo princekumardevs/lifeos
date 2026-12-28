@@ -8,6 +8,10 @@
 
 **Habits.** Keep a separate grouped checklist after Today’s tasks. Use the same reachable add action on Habits, native editor and date controls. Habit names open history. Show measured values in text and cap only the visual bar. Pair each calendar date with a state symbol, a visible legend and an accessible date, outcome and quantity. Underline today, outline selection and provide an alternative date input. Keep previous values and correction times below the selected day. Use existing theme tokens, focus rings and reduced-motion rules.
 
+**Installed windows.** Keep the same responsive shell, safe areas, keyboard controls and theme switch. Match browser chrome to the selected background. The launcher uses the existing [Brand](../app/identity.tsx) path in white on `#090909`: 192 and 512px PNGs, a separate opaque 512px maskable PNG with the mark inside the central 80% diameter circle, 180px Apple touch icon and 32px PNG favicon. Orientation is unrestricted.
+
+**Installation and recovery.** Keep install/help inside Owner account and on the sign-in screen. Hide it in standalone mode. Never open a prompt automatically. Reuse inline status notices for a waiting update or failure. Show Offline in the sync area, explain stale data in the workspace and repeat the connection warning inside modal editors. The generic offline launch screen uses the default dark palette and a single keyboard-accessible Try again link.
+
 ## Direction
 
 Aim for a premium, minimal, modern monochrome workspace. Make the next action obvious through alignment, typography and contrast. Use one clear page title, a compact action area and a continuous list where items are comparable. Give each dashboard element a question it answers. Prefer useful content over card grids, decorative gradients, dull colored panels, random emoji and large blank regions. Avoid nested rounded boxes, chopped edges, misaligned controls and generic dashboard templates.

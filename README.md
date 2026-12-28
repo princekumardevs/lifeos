@@ -2,7 +2,7 @@
 
 [Repository](https://github.com/princekumardevs/lifeos) · [Production](https://lifeos-beta-azure.vercel.app) · [Roadmap](docs/ROADMAP.md)
 
-LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports Phase 4 deployed at `3df29e5`. Phases 5 goals/vision board and 6 journal/reviews are implemented locally, pending migrations and hosted acceptance. The 2027 milestone does not limit which years the planner supports.
+LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports deployment through Phase 6.1 at `75bba2e` and 19/19 independent SQL checks passing. Phase 7A is local. The 2027 milestone does not limit which years the planner supports.
 
 **Stack:** Next.js App Router, React, strict TypeScript, Tailwind CSS, Zod, Supabase Auth and PostgreSQL with row-level security (RLS). IndexedDB powers a development preview. GitHub Actions runs checks; Vercel hosts the app.
 
@@ -27,6 +27,20 @@ LifeOS is a private web app for one owner, designed for an Android phone and Win
 - Retry an unconfirmed save with unchanged inputs while the editor remains open. On a version conflict, copy your edits, cancel, reopen the latest task and reconcile. Reloading or losing access clears drafts.
 
 There is no continuous sync or offline cloud write queue. A concurrent write during a full read can require retry. All active tasks must fit in one API response and client memory, so very large collections can hit hosting limits. Private receipts retain prior payloads indefinitely. See [open reliability work](docs/BACKLOG.md).
+
+## Install, update and reconnect
+
+Open the configured HTTPS site in a regular browser window. Choose **Install LifeOS** on the sign-in screen or under **Owner account** when offered. Otherwise choose **How to install**:
+
+- **Android Chrome:** ⋮ → Add to Home screen → Install.
+- **Windows Chrome:** use the address-bar install icon or ⋮ → Cast, save, and share → Install page as app.
+- **Windows Edge:** use the address-bar install icon or … → Apps → Install this site as an app. Menu labels vary by version and policy.
+
+Launch from the home screen or Windows Start. Standalone windows hide installation controls. Installation grants no access by itself. The development preview has no install controls or worker.
+
+After one successful online visit with the worker active, an unreachable `/` shows **Try again**. In an open window, offline and stale notices mean the displayed data may be old. Keep the window open to preserve drafts. Reconnect to refresh access and the current views, then explicitly retry unconfirmed saves. Nothing queues for upload. Signing out, detected expiry and manual reloads clear in-memory drafts. Remote revocation requires a server check.
+
+When **Update available** appears, resolve edits and saves, then choose **Update and reload** in each window when ready. Other tabs stay open. For worker failures, reconnect and select **Retry update**. If that fails, finish edits, close all LifeOS windows and reopen online. Check HTTPS, `/sw.js` delivery and browser site permissions before changing storage settings.
 
 ## Local development on Windows
 
@@ -86,7 +100,9 @@ Keep the repository private. Check `git status --short` before sharing changes. 
 
 ## Vercel deployment and recovery
 
-**Existing installation:** apply outstanding forward migrations in order before deploying this application. The owner-reported Phase 4 deployment needs Phase 5 first, then [Phase 6](docs/DATABASE.md#phase-6-upgrade-order). Rehearse on synthetic staging, verify an independent backup and obtain authorization first.
+**Existing installation at `75bba2e`:** Phase 7A changes no SQL, OAuth settings, environment variables or dependencies. Rehearse two successive builds on one isolated HTTPS staging origin using the [device checklist](docs/TESTING.md#phase-7a-verification). Verify `/manifest.webmanifest`, PNGs and `/sw.js` are served directly without redirects and private responses stay no-store. After approval deploy the normal Next.js build on the same origin. Keep the last known good build for rollback; verify worker replacement and reopen online after resolving drafts. Never rerun applied migrations.
+
+Rolling back to a build without `/sw.js` can leave an existing registration on a device. The worker still uses the network for the workspace. If necessary, after resolving drafts, unregister only the LifeOS worker for that origin in browser developer tools, close all LifeOS windows and reopen online. Avoid clearing site data.
 
 The production site already exists. For an authorized new setup, import the private repository at [Vercel](https://vercel.com/new), select Next.js, Node 24, repository root and default build. A first deploy without settings can establish a stable origin. Use a separately configured production Supabase project. Verify its schema and owner registration before use. Set Supabase Site URL to the production HTTPS origin and allow that origin's `/auth/callback` URL. Google still redirects to Supabase. Keep localhost on the development project.
 

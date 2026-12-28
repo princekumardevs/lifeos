@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { calendarRange, goalItem, locked, type Goal, type GoalSnapshot, type Milestone, type Observation } from "../lib/goals";
 import { categories, date } from "../lib/tasks";
 import type { GoalState } from "./use-goals";
+import { EditorConnection } from "./pwa";
 
 export type GoalDraft =
   | { mode: "define"; goal?: Goal }
@@ -144,6 +145,7 @@ export function GoalEditor({ draft, state, close }: {
         </fieldset>
       </div>
       <footer>
+        <EditorConnection />
         {discard ? <>
           <p>Discard unsaved changes?</p>
           <div className="actions"><button type="button" onClick={cancel}>Keep editing</button>

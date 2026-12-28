@@ -9,6 +9,8 @@ export async function POST(req: Request) {
     const db = await client();
     if ((await req.formData()).has("logout")) {
       const { error } = await db.auth.signOut({ scope: "local" });
+      if (!error && req.headers.get("Prefer") === "return=minimal")
+        return new Response(null, { status: 204, headers: privateHeaders });
       return redirectTo(error ? origin + "/?error=logout" : origin);
     }
     const { data, error } = await db.auth.signInWithOAuth({

@@ -7,10 +7,25 @@ import { ist } from "../lib/tasks";
 export function usePlanner(local: boolean) {
   const [clock, setClock] = useState<Date | null>(null);
   const [state, setState] = useState(initialState);
+  const [offline, setOffline] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const sessions = useRef<BroadcastChannel | null>(null);
   const controller = useRef<ReturnType<typeof createSync> | null>(null);
   useEffect(() => {
     const sync = createSync(local ? (_, change, before, query) => localData(change, before, query) : cloudData, setState);
     controller.current = sync;
+    if (!local && "BroadcastChannel" in window) {
+      sessions.current = new BroadcastChannel("lifeos-session");
+      sessions.current.onmessage = event => {
+        if (event.data === "signed-out") sync.loseAccess(401);
+      };
+    }
+    function connection() {
+      if (local) return;
+      setOffline(!navigator.onLine);
+      if (navigator.onLine) sync.reconnect();
+    }
     let day = ist();
     function tick() {
       const now = new Date();
@@ -25,22 +40,51 @@ export function usePlanner(local: boolean) {
       tick();
       void sync.focus();
     }
-    const initial = setTimeout(resume, 0);
+    const initial = setTimeout(() => {
+      setOffline(!local && !navigator.onLine);
+      resume();
+    }, 0);
     const timer = setInterval(() => {
       if (!document.hidden) tick();
     }, 15000);
     window.addEventListener("focus", resume);
     window.addEventListener("pageshow", resume);
+    window.addEventListener("offline", connection);
+    window.addEventListener("online", connection);
     document.addEventListener("visibilitychange", resume);
     return () => {
       clearTimeout(initial);
       clearInterval(timer);
       window.removeEventListener("focus", resume);
       window.removeEventListener("pageshow", resume);
+      window.removeEventListener("offline", connection);
+      window.removeEventListener("online", connection);
       document.removeEventListener("visibilitychange", resume);
+      sessions.current?.close();
+      sessions.current = null;
       sync.dispose();
       controller.current = null;
     };
   }, [local]);
-  return { clock, state, controller };
+  async function signOut() {
+    setSigningOut(true);
+    setLogoutFailed(false);
+    try {
+      const response = await fetch("/auth", {
+        method: "POST", body: new URLSearchParams({ logout: "" }), cache: "no-store",
+        headers: { Prefer: "return=minimal" }, redirect: "manual",
+      });
+      if (response.status !== 204) {
+        setLogoutFailed(true);
+        return;
+      }
+      controller.current?.loseAccess(401);
+      sessions.current?.postMessage("signed-out");
+    } catch {
+      setLogoutFailed(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+  return { clock, state, controller, offline, signingOut, logoutFailed, signOut };
 }

@@ -18,9 +18,12 @@ import { Goals, TodayGoals } from "./goals";
 import { useGoals } from "./use-goals";
 import { Journal, TodayJournal } from "./journal";
 import { useJournalWorkspace } from "./use-journal-workspace";
+import { Offline, UpdateNotice, useInstall } from "./pwa";
 
 export default function Planner({ local, notice }: { local: boolean; notice: string }) {
-  const { clock, state, controller } = usePlanner(local);
+  const planner = usePlanner(local);
+  const { clock, state, controller, offline } = planner;
+  const install = useInstall(local);
   const refresh = () => void controller.current?.refresh();
   if (state.phase === "signedOut" || state.phase === "forbidden") {
     const denied = state.phase === "forbidden";
@@ -35,6 +38,8 @@ export default function Planner({ local, notice }: { local: boolean; notice: str
           <button className="solid">Continue with Google</button>
           <button type="button" onClick={refresh}><RefreshCw />Retry</button>
         </form>
+        {install}
+        <UpdateNotice blocked={offline} />
       </AccessScreen>
     );
   }
@@ -46,12 +51,15 @@ export default function Planner({ local, notice }: { local: boolean; notice: str
             <h1>Couldn’t load tasks</h1>
             <p role="alert">{state.error}</p>
             <button className="solid" onClick={refresh}><RefreshCw />Retry</button>
+            {!local && <UpdateNotice blocked={offline} />}
           </>
         ) : <p className="opening" role="status"><LoaderCircle className="spin" />Opening LifeOS…</p>}
       </AccessScreen>
     );
   // Unmount the entire private workspace (including drafts) on access loss.
-  return <Workspace local={local} clock={clock} state={state} controller={controller} data={state.data} />;
+  return <Offline value={offline}>
+    <Workspace {...planner} local={local} clock={clock} data={state.data} install={install} />
+  </Offline>;
 }
 
 type Destination = View | "Habits" | "Goals" | "Journal";
@@ -65,13 +73,13 @@ const empty = {
   Upcoming: "No plans or deadlines this week. Use + beside a day to plan it.",
 };
 
-function SyncStatus({ state }: { state: SyncState }) {
+function SyncStatus({ state, offline }: { state: SyncState; offline: boolean }) {
   const last = state.syncedAt !== null && new Date(state.syncedAt).toLocaleString("en-IN", {
     timeZone: zone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
   });
   return (
     <span className="sync-status" role="status">
-      {state.save === "saving" ? "Saving…" : state.phase === "refreshing" ? "Refreshing…" : <>
+      {offline ? "Offline" : state.save === "saving" ? "Saving…" : state.phase === "refreshing" ? "Refreshing…" : <>
         {state.phase === "stale" && "May be out of date · "}
         {last && <>Last sync <span>{last} IST</span></>}
       </>}
@@ -80,8 +88,10 @@ function SyncStatus({ state }: { state: SyncState }) {
 }
 
 type PlannerState = ReturnType<typeof usePlanner>;
-function Workspace({ local, clock, state, controller: controllerRef, data }: PlannerState & {
+function Workspace({ local, clock, state, controller: controllerRef, data, install,
+  offline, signOut, signingOut, logoutFailed }: PlannerState & {
   local: boolean;
+  install: React.ReactNode;
   clock: Date;
   data: NonNullable<SyncState["data"]>;
 }) {
@@ -184,7 +194,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
     void goals.refresh();
     void journal.state.refresh();
   };
-  const moduleSaving = saving || habits.saving || goals.saving || journal.state.saving;
+  const moduleSaving = saving || habits.saving || goals.saving || journal.state.saving || signingOut;
   const collapse = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const EmptyIcon = icons[view];
   return (
@@ -218,7 +228,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
             onClick={() => select("Journal")}><BookOpen /><span>Journal</span></button>
         </div>
         <div className="sync">
-          <SyncStatus state={state} />
+          <SyncStatus state={state} offline={offline} />
           <button aria-label="Refresh" title="Refresh" disabled={refreshing} onClick={refresh}>
             <RefreshCw className={refreshing ? "spin" : ""} />
           </button>
@@ -233,13 +243,22 @@ function Workspace({ local, clock, state, controller: controllerRef, data }: Pla
             <button popoverTarget="owner-menu" aria-label="Owner account" title="Owner account">
               <CircleUserRound /><span>Owner account</span>
             </button>
-            <form popover="auto" id="owner-menu" method="post" action="/auth">
-              <button name="logout" disabled={saving}><LogOut />Sign out</button>
+            <form popover="auto" id="owner-menu" method="post" action="/auth" onSubmit={event => {
+              event.preventDefault();
+              event.currentTarget.hidePopover();
+              void signOut();
+            }}>
+              {install}
+              <button name="logout" disabled={moduleSaving}><LogOut />{signingOut ? "Signing out…" : "Sign out"}</button>
             </form>
           </div>
         )}
       </header>
       <main id="tasks" tabIndex={-1}>
+        {logoutFailed && <div role="alert" className="notice">Sign-out could not be confirmed. Check your connection and try again.</div>}
+        {offline && <div role="status" className="notice">Offline. Data may be out of date. Saves won’t be queued.</div>}
+        {!local && <UpdateNotice blocked={offline || moduleSaving || !!draft || state.save !== "idle" ||
+          !!habits.saveError || !!goals.saveError || !!journal.state.saveError} />}
         {view !== "Habits" && view !== "Goals" && view !== "Journal" && <div className="page-head">
           <div>
             <h1>{review ? "Daily review" : names[view]}</h1>
