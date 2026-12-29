@@ -1,14 +1,16 @@
 import { RequestFailure } from "./access";
 import { historySize, ist, matches, type Change, type Cursor, type Query, type Snapshot, type Task } from "./tasks";
 
-function record(item: Task, updated_at = new Date().toISOString()) {
+export function record(item: Task, updated_at = new Date().toISOString()) {
   return { id: item.id, item, state: item.done ? "done" : "active", updated_at };
 }
 
 export function localData(change: Change | undefined, before: Cursor | undefined, query: Query): Promise<Snapshot> {
   return new Promise((resolve, reject) => {
-    const conn = indexedDB.open("lifeos-local-v1", 3);
+    const conn = indexedDB.open("lifeos-local-v1", 4);
     conn.onupgradeneeded = (event) => {
+      conn.result.createObjectStore("career", { keyPath: "id" }).createIndex("linked", "links", { multiEntry: true, unique: true });
+      if (event.oldVersion >= 3) return;
       const store = event.oldVersion === 0
         ? conn.result.createObjectStore("tasks", { keyPath: "id" })
         : conn.transaction!.objectStore("tasks");
@@ -37,7 +39,7 @@ export function localData(change: Change | undefined, before: Cursor | undefined
     conn.onsuccess = () => {
       const db = conn.result;
       if (blocked) return db.close();
-      const tx = db.transaction(["tasks", "requests", "focus", "activity"], change ? "readwrite" : "readonly");
+      const tx = db.transaction(["tasks", "requests", "focus", "activity", "career"], change ? "readwrite" : "readonly");
       const store = tx.objectStore("tasks"), receipts = tx.objectStore("requests");
       const focus = tx.objectStore("focus"), events = tx.objectStore("activity");
       const now = new Date();
@@ -112,6 +114,12 @@ export function localData(change: Change | undefined, before: Cursor | undefined
             return;
           }
           if ((previous?.version ?? 0) !== item.version) return tx.abort();
+          if (previous && (previous.cutoff !== item.cutoff || previous.deadline !== item.deadline)) {
+            const link = tx.objectStore("career").index("linked").getKey(item.id);
+            link.onsuccess = () => {
+              if (link.result) { reject(new RequestFailure(422)); tx.abort(); }
+            };
+          }
           store.put(record({ ...previous, ...item, version: item.version + 1 }, now.toISOString()));
           const event = { task_id: item.id, occurred_at: now.toISOString(),
             old_plan: null, old_time: null, new_plan: null, new_time: null };

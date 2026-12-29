@@ -41,7 +41,7 @@ See [package manifest](../package.json), [lockfile](../package-lock.json) and [T
 
 The authenticated cloud workspace loads [reminder settings](../app/reminders.tsx) on demand using same-origin `POST /api/reminders`. Only an opaque device UUID is saved in local storage. Subscriptions come from PushManager. The server validates the subscription and calls owner RPCs. The app never needs a privileged database key. Updates are blocked while preferences are dirty or a mutation is in flight.
 
-[Supabase Cron](REMINDERS.md) → pg_net → authenticated Edge Function → service-only RPCs → Web Push provider → existing service worker. PostgreSQL supplies the clock and authoritative source rows. The [engine](../supabase/functions/_shared/reminder-engine.ts) derives due instants, rechecks eligibility and records per-device results. Dispatch runs outside transactions; the browser can be closed. No client interval, offline queue or per-device timer drives delivery. See [states and limits](AUTOMATIONS.md).
+Vercel hosts the Next.js app. One Cron Trigger runs [lifeos-reminder-scheduler](../ops/cloudflare-reminder-scheduler/worker.js) every minute on Cloudflare Workers Free. The Worker POSTs to the authenticated Supabase Edge Function. Supabase PostgreSQL supplies the clock and authoritative rows through service-only RPCs. The [engine](../supabase/functions/_shared/reminder-engine.ts) derives due instants, rechecks eligibility and records per-device results. Edge sends encrypted VAPID Web Push outside transactions; the browser service worker handles display and clicks even when the app is closed. See [endpoint configuration and operations](REMINDERS.md) and [delivery states](AUTOMATIONS.md).
 
 ### Installation and updates
 
@@ -50,6 +50,14 @@ The App Router publishes the [manifest](../app/manifest.ts) at `/manifest.webman
 The worker intercepts only same-origin navigation GETs to the exact launch URL. It fetches the original request with `no-store`, preserving HTTP responses. A network exception returns a self-contained 503 with a link back to `/`. Push and notification-click listeners use fixed copy and same-origin windows. No Cache Storage operations, precaching or background sync. Installation depends on the browser; no worker is required for normal online use.
 
 On first activation the worker claims clients. A replacement waits for old windows to close or an explicit activation message. Only a requesting tab with no open dialog, save, unresolved mutation or offline signal reloads on controller change. Other tabs keep their document and receive a reload action. A failed check, registration or activation offers retry. A ten-second activation timeout cancels the reload request.
+
+## Career and placement tracking
+
+[Career](../app/career.tsx), Today and Upcoming share [useCareer](../app/use-career.ts) and the existing module request controller inside Workspace. [POST /api/career](../lib/career-api.ts) verifies the owner, validates `{}` or a change, calls `save_career` on writes and validates the stable `career_snapshot` result. Keep one in-memory snapshot of applications, histories, requirements and linked tasks. Search, counts and comparison run locally; [career rules](../lib/career.ts) derive agenda items with stable source keys. The full projection includes private details even on Today, although summaries omit notes and pay. Measure response and history growth under REL-008.
+
+One activity can link one task. New links take an open task version or create an unplanned task. The database projects confirmed dates through the task writer, preserving plans and completion. Career refreshes the task controller after activity or archive saves. Upcoming uses the task row for a matching active task deadline, otherwise the activity itself. Existing task reminder activation, suppression and final dispatch rules apply unchanged. A linked task can be completed independently. Career adds no fields to frozen reviews or push payloads.
+
+[Preview](../lib/local-career.ts) adds a `career` store and unique multi-entry task index to `lifeos-local-v1` v4. The same IndexedDB transaction checks application versions and receipts, updates affected task records and saves the new application. A task-only write cannot edit a linked deadline. No preview data is merged into cloud mode.
 
 ## Goals and linked actions
 
@@ -77,7 +85,7 @@ The task controller gates the private workspace. Once open, [useHabits](../app/u
 
 Daily reads return definitions, relevant schedule versions and one date of logs. Detail includes the selected month and week for one habit, corrections for the inspected day and two lifetime streak totals. SQL expands elapsed schedule intervals for this aggregate only; no future materialization. Definition count, lifetime compute and one day's correction count can grow. Measure on staging before expanding analytics.
 
-Development uses [separate IndexedDB storage](../lib/local-habits.ts) `lifeos-habits` v1. A readwrite transaction covers receipts, definitions with inline rules, logs and corrections. One readonly snapshot reads the day's index plus the inspected habit's history for a local streak calculation. The task v3 store stays untouched. Cloud errors never cause a switch to preview.
+Development uses [separate IndexedDB storage](../lib/local-habits.ts) `lifeos-habits` v1. A readwrite transaction covers receipts, definitions with inline rules, logs and corrections. One readonly snapshot reads the day's index plus the inspected habit's history for a local streak calculation. Cloud errors never cause a switch to preview.
 
 ## Request lifecycle and responsibilities
 
@@ -158,7 +166,7 @@ The planner assigns a permanent UUID when it opens a new draft; toggling uses th
 
 ### Preview differences
 
-IndexedDB `lifeos-local-v1`, version 3, stores `tasks`, `requests`, `focus` and `activity`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no completion time. v2 rows retain their ordering. Close blocking old tabs. One transaction checks versions and stores events and serialized receipts. Legacy boolean receipts can confirm only request identity. Preview uses browser timestamps, scans completed cursors for matches and never merges with the cloud. Habits use `lifeos-habits` v1, goals `lifeos-goals` v1 and journal `lifeos-journal` v1; each keeps its own receipts and never deletes source records.
+IndexedDB `lifeos-local-v1`, version 4, stores `tasks`, `requests`, `focus`, `activity` and `career`. The `byState` index uses state, update time and ID. First open upgrades v1 tasks with an epoch ordering placeholder; it conveys no completion time. v2 rows retain their ordering. Close blocking old tabs. One transaction checks versions and stores events and serialized receipts. Legacy boolean receipts can confirm only request identity. Preview uses browser timestamps, scans completed cursors for matches and never merges with the cloud. Habits use `lifeos-habits` v1, goals `lifeos-goals` v1 and journal `lifeos-journal` v1; each keeps its own receipts and never deletes source records.
 
 ## Growth plan
 

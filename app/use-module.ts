@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequestFailure } from "../lib/access";
 
-export async function cloudModule(path: "/api/habits" | "/api/goals" | "/api/journal", body: unknown, signal: AbortSignal): Promise<unknown> {
+export async function cloudModule(path: "/api/habits" | "/api/goals" | "/api/journal" | "/api/career", body: unknown, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(path, {
     method: "POST", cache: "no-store", signal,
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -11,7 +11,7 @@ export async function cloudModule(path: "/api/habits" | "/api/goals" | "/api/jou
 }
 
 export function useModule<Item, Snapshot>(
-  name: "Habit" | "Goal" | "Journal", visible: boolean, loseAccess: (code: 401 | 403) => void,
+  name: "Habit" | "Goal" | "Journal" | "Career", visible: boolean, loseAccess: (code: 401 | 403) => void,
   load: (change: { request: string; item: Item } | undefined, signal: AbortSignal) => Promise<Snapshot>,
 ) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -64,7 +64,7 @@ export function useModule<Item, Snapshot>(
           writing.current = false;
           void request();
         }
-      } else setError(`Couldn’t refresh ${name === "Journal" ? "journal" : `${name.toLowerCase()}s`}. Check your connection or browser storage.`);
+      } else setError(`Couldn’t refresh ${name === "Journal" || name === "Career" ? name.toLowerCase() : `${name.toLowerCase()}s`}. Check your connection or browser storage.`);
       return false;
     } finally {
       if (active.current === controller) {

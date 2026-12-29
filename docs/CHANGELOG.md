@@ -4,6 +4,16 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 8 — Career and placement assistant · local
+
+- CAR-001: manual applications and stage histories, recruitment dates and amendments, offer comparison, onboarding checklists and reversible archive. Confirmed actions appear in Today and Upcoming. Optional linked task deadlines use existing reminder settings.
+- Added [one forward migration](DATABASE.md#phase-8-upgrade-order) and preview task database v4. No new credentials, dependencies, workers or external writes. CAR-002 deferred. [Verification](TESTING.md#phase-8-local-verification) separates local checks from outstanding hosted acceptance.
+
+### Phase 7B — Production operations documented
+
+- Owner confirmed Cloudflare minute scheduling, Supabase PostgreSQL heartbeat and actual test notification receipt. Vercel serves Next.js and Supabase Edge dispatches VAPID Web Push. [Device and sustained reliability checks](TESTING.md#phase-7b-verification) remain open.
+- Recorded the owner-confirmed [Worker source](../ops/cloudflare-reminder-scheduler/worker.js) with the project reference generalized. The [operator guide](REMINDERS.md) covers endpoint configuration and the Cloudflare Workers Free deployment. Supabase Cron via `pg_net` was never activated because the managed HTTP tables had `PUBLIC SELECT` grants the database role could not safely revoke. Cloudflare is the sole scheduler.
+
 ### Phase 7B.1 — Final dispatch reliability · local
 
 - SYS-003: `reminder_begin_send` rechecks current eligibility and quiet hours before it records an attempt. Obsolete work is cancelled, quiet work is deferred or skipped, and unrelated edits preserve valid deliveries. The worker leaves denied claims to the database. [Dispatch limits](AUTOMATIONS.md#delivery-and-interruption) still apply.
@@ -12,7 +22,7 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 ### Phase 7B — Smart reminders and Web Push · local
 
 - SYS-003 and scoped SYS-001 add off-by-default reminders for tasks, habits and reviews, overnight quiet hours, browser registration, device tests, delivery history and scheduler health. The existing service worker handles generic notifications and same-origin clicks.
-- One [forward migration](DATABASE.md#phase-7b-reminders), a Deno Edge Function with a pinned Web Push dependency and a separately installed minute schedule. [Setup and rollback](REMINDERS.md) require operator authorization. Hosted delivery and [physical acceptance](TESTING.md#phase-7b-verification) remain open.
+- One [forward migration](DATABASE.md#phase-7b-reminders), a Deno Edge Function with a pinned Web Push dependency and a separately installed minute schedule. [Setup and rollback](REMINDERS.md) require operator authorization.
 
 ### Phase 7A — Installation, safe updates and offline recovery · local
 

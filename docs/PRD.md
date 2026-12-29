@@ -147,7 +147,9 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 8. Career and Placements
 
-**P1 · Status:** planned.
+**P1 · Status:** CAR-001 implemented locally. Hosted migration and acceptance pending. CAR-002 Gmail suggestions deferred.
+
+**Manual workflow.** Each role or cycle has a separate application with optional profile, dated stages, editable requirements and repeated activities. Selection, offer status, written offer, LOI, onboarding and joining remain independent. Compare exact recorded terms with INR as default, leaving unknowns blank on entry. Acceptance and joining dates are activities. Only explicitly confirmed activities and open requirements with confirmed due dates enter Upcoming; Today shows three from today onward. A linked task uses the activity's confirmed deadline and existing reminder preferences. Archive preserves history and removes dates from the active schedule. Store references only; exclude credentials, identity numbers and document files.
 
 **Purpose and workflow.** Avoid missed placement deadlines and mixed-up company processes. Record a campus or off-campus opportunity, verify eligibility and registration details, plan assessments and interviews, compare offers and follow joining steps.
 
@@ -273,7 +275,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 **Purpose and workflow.** Let the owner inspect access, control interruptions, adapt preferences and retrieve information. Review system health, change a preference, disconnect a service or request an export.
 
-**Phase 7B, local.** Owner account → Reminders controls only [reminder preferences and devices](AUTOMATIONS.md). Keep the master switch off by default. Ask for permission on explicit registration, show denied and unsupported states, and allow a test independent of the schedule. Keep private source content out of notifications. Report provider acceptance separately from uncertain outcomes and show the last successful scheduler run. Hosted and physical delivery require [acceptance](TESTING.md#phase-7b-verification).
+**Phase 7B, deployed.** Owner account → Reminders controls only [reminder preferences and devices](AUTOMATIONS.md). Keep the master switch off by default. Ask for permission on explicit registration, show denied and unsupported states, and allow a test independent of the schedule. Keep private source content out of notifications. Report provider acceptance separately from uncertain outcomes and show the last successful scheduler run. Track [device coverage and sustained reliability](TESTING.md#phase-7b-verification) separately from the confirmed production test.
 
 **Core and expansion.** Include profile, appearance, module preferences, widget customization, notifications, timezone, currency, week start, connected accounts, integration status, data export, backup status, privacy controls and session management. Add application information and storage management.
 

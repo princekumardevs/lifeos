@@ -26,6 +26,7 @@ async function cloud(page: Page) {
       return route.fulfill({ json: { today, goals: [], visions: [], tasks: [] } });
     }
     if (pathname === "/api/journal") return route.fulfill({ json: { view: "list", rows: [] } });
+    if (pathname === "/api/career") return route.fulfill({ json: { applications: [], tasks: [] } });
     if (body.item) {
       api.writes++;
       return route.abort("internetdisconnected");

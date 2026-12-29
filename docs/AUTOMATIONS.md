@@ -2,7 +2,7 @@
 
 ## Phase 7B reminder behavior
 
-Implemented locally for one owner. [Operator setup](REMINDERS.md) and [hosted acceptance](TESTING.md#phase-7b-verification) are separate. Keep an independent alarm for critical deadlines. The remaining general automation design below is a proposal.
+One [Cloudflare Cron Trigger](REMINDERS.md) invokes Supabase Edge every minute, including when the master switch is off, so the heartbeat and explicit device tests can run. The owner confirmed a production test notification. [Device and reliability checks](TESTING.md#phase-7b-verification) continue. Keep an independent alarm for critical deadlines. The remaining general automation design below is a proposal.
 
 The database clock determines **Asia/Kolkata** dates; persisted instants use `timestamptz`. The master is off by default. Settings are versioned and apply across registered browsers. Enabling a category, turning the master back on or registering a device excludes earlier due instants. The schedule is recomputed every minute for the previous 24 hours through two minutes ahead. A delayed first run only creates still-valid occurrences within that window. Already queued work remains subject to its own expiry and source checks.
 
@@ -52,7 +52,7 @@ Start with a small set of explicit, opt-in rules. Define each trigger's source, 
 
 - **Scheduled:** store the owner's local rule, source zone, next eligible UTC instant and expiry. Compute recurring local times from the rule to handle zone changes and daylight-saving transitions. Date-only deadlines remain dates; ask for a reminder time or use an explicit preference. Re-evaluate conditions when work becomes due.
 - **Event-driven:** use a committed domain change or verified provider event with a stable source ID and revision. Validate authenticity and timestamps. Ignore duplicate and superseded events. Reconcile missing events through bounded reads when supported.
-- **Scheduling choice:** avoid relying on Vercel Hobby cron for frequent, time-sensitive work. Evaluate Supabase Cron for periodic due-work checks and Edge Functions only for operations that need them. Dedicated calendar reminders may suit confirmed calendar events. Recheck quotas, minimum intervals, delivery guarantees, provider pricing and terms before committing.
+- **Scheduling choice:** keep Cloudflare as the sole reminder scheduler. Do not add Supabase Cron or another trigger for the same work. Evaluate quotas, minimum intervals, delivery guarantees, provider pricing and terms separately for future automations.
 - **Consistency:** start with a small durable record of due work close to its source. Where loss matters, persist the pending action with the source change. Claim due work atomically with a timeout so interrupted workers can recover. Avoid an additional broker without evidence of need.
 
 ### Permissions and confirmation

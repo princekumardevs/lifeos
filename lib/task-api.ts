@@ -132,6 +132,7 @@ export async function taskResponse(req: Request, db: SupabaseClient, email?: str
     }
     const { item, request } = parsed.data;
     const result = await db.rpc("task_id" in item ? "save_focus" : "save_task", { item, request_id: request });
+    if (result.error?.code === "P0002") return failure(422);
     if (result.error) return failure(errorStatus(result.error, result.status));
     if (result.data !== true) return failure(500);
     // Return the authoritative state on the same authenticated request.

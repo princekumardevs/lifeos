@@ -1,6 +1,6 @@
 # Integration contracts
 
-Google identity through Supabase Auth and the local Phase 7B Web Push implementation are the current user-facing integrations. GitHub repository hosting and CI are development tools. Other flows below are proposals. Verify live provider configuration separately.
+Google identity through Supabase Auth and Phase 7B Web Push are the current user-facing integrations. GitHub repository hosting and CI are development tools. Other flows below are proposals. Verify live provider configuration separately.
 
 ## Shared requirements for future adapters
 
@@ -66,11 +66,11 @@ Google identity through Supabase Auth and the local Phase 7B Web Push implementa
 | Disconnect and privacy | Remove grants and subscription state, stop jobs, remove inaccessible cached metadata and protect private project names. Keep owner-created references private. |
 | Cost and limits | Check API quotas, account plan and polling overhead. A repository's deployment metadata may be incomplete. Avoid duplicating GitHub's issue management. |
 
-### Web Push · In progress
+### Web Push · Deployed, device checks pending
 
-Android Chrome and Windows Chrome/Edge are the acceptance targets. [Provisioning](REMINDERS.md) uses one Supabase Cron job, pg_net, Vault, one Deno Edge Function and VAPID. Browser subscriptions remain per origin and browser profile. Use **Reconnect device** after key rotation, a replaced subscription or changed site settings. Refresh shows server registration and current permission separately. Remote removal clears server secrets; only that browser can unsubscribe locally.
+One Cloudflare Cron Trigger calls Supabase Edge every minute. Cloudflare receives only the dispatch status; Edge reads PostgreSQL and sends VAPID Web Push. See [provisioning and quotas](REMINDERS.md) and [Android Chrome and Windows Chrome/Edge acceptance](TESTING.md#phase-7b-verification). Browser subscriptions remain per origin and browser profile. Use **Reconnect device** after key rotation, a replaced subscription or changed site settings. Refresh shows server registration and current permission separately. Remote removal clears server secrets; only that browser can unsubscribe locally.
 
-| Concern | Local contract |
+| Concern | Delivery contract |
 | --- | --- |
 | Purpose and ownership | Deliver optional reminders. LifeOS owns schedules, preferences and delivery attempts. The browser and push service own subscription availability and transport. |
 | Permissions and flow | Require HTTPS, a service worker, explicit owner action and browser notification permission per device. Authenticate subscription registration with the owner session and push requests with protected application server credentials such as VAPID. |

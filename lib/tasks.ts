@@ -59,7 +59,7 @@ export const snapshot = historyPage.extend({
 });
 export type Snapshot = z.infer<typeof snapshot>;
 
-export function late(t: Task, now = new Date()) {
+export function late(t: Pick<Task, "cutoff" | "deadline" | "done">, now = new Date()) {
   return (
     !!t.cutoff &&
     !t.done &&

@@ -11,7 +11,8 @@ const fields = {
 };
 type Field = keyof typeof fields;
 
-export function TaskEditor({ item, state, save, cancel, loadHistory }: {
+export function TaskEditor({ item, state, save, cancel, loadHistory, careerLinked }: {
+  careerLinked?: boolean;
   item: Task;
   state: SyncState;
   save: (value: Task) => Promise<void>;
@@ -63,6 +64,7 @@ export function TaskEditor({ item, state, save, cancel, loadHistory }: {
           {key === "planned" && <CalendarDays />}{key === "cutoff" && <Flag />}{fields[key]}
         </label>
         <input id={key} type={type} name={key} defaultValue={item[key] || ""}
+          readOnly={careerLinked && (key === "cutoff" || key === "deadline")}
           required={key === "title"} maxLength={key === "title" ? 120 : key === "category" ? 40 : undefined}
           list={key === "category" ? "categories" : undefined}
           placeholder={key === "title" ? "What needs to be done?" : undefined}
@@ -125,7 +127,7 @@ export function TaskEditor({ item, state, save, cancel, loadHistory }: {
             </div>
             <label htmlFor="description">Description</label>
             <textarea id="description" name="description" rows={2} maxLength={2000} defaultValue={item.description ?? ""} />
-            <p>Optional dates and times in IST. No deadline alerts.</p>
+            <p>{careerLinked ? "Edit the deadline in Career. Task reminder settings apply." : "Optional dates and times in IST. No deadline alerts."}</p>
           </fieldset>
         </div>
         <footer hidden={history}>

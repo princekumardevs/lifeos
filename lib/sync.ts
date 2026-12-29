@@ -40,6 +40,7 @@ function reason(status: number) {
   if (status === 503) return "Service temporarily unavailable.";
   if (status === 500) return "LifeOS could not process the request.";
   if (status === 400) return "Check the task details.";
+  if (status === 422) return "Edit this linked deadline in Career.";
   return "Check your connection or browser storage.";
 }
 

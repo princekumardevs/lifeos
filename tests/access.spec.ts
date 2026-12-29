@@ -2,13 +2,15 @@ import { expect, test } from "@playwright/test";
 
 const origin = "http://127.0.0.1:3128";
 
+const emptyCareer = { applications: [], tasks: [] };
+
 function emptyGoals() {
   const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
   return { today, goals:[], visions:[], tasks:[] };
 }
 
 test("configured root slash accepts same-origin posts and rejects foreign origins", async ({ request }) => {
-  for (const path of ["/auth", "/api/tasks", "/api/habits", "/api/goals", "/api/journal"]) {
+  for (const path of ["/auth", "/api/tasks", "/api/habits", "/api/goals", "/api/journal", "/api/career"]) {
     const denied = await request.post(origin + path, { headers: { origin: "https://foreign.invalid" } });
     expect(denied.status()).toBe(403);
     expect(denied.headers()["cache-control"]).toContain("no-store");
@@ -33,6 +35,9 @@ test("configured root slash accepts same-origin posts and rejects foreign origin
   const journal = await request.post(origin + "/api/journal", { headers: { origin }, data: {} });
   expect(journal.status()).toBe(401);
   expect(journal.headers()["cache-control"]).toContain("private");
+  const career = await request.post(origin + "/api/career", { headers: { origin }, data: {} });
+  expect(career.status()).toBe(401);
+  expect(career.headers()["cache-control"]).toMatch(/private.*no-store/);
 });
 
 test("independent habit loading and failure; expired habit save removes all private content", async ({ page }) => {
@@ -42,6 +47,7 @@ test("independent habit loading and failure; expired habit save removes all priv
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     if (url.pathname === "/api/tasks") {
       const {day} = route.request().postDataJSON().query;
       return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
@@ -77,6 +83,7 @@ test("loss of session during save removes the private workspace and draft", asyn
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname === "/api/goals") return route.fulfill({json:emptyGoals()});
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     if (url.pathname === "/api/habits") return route.fulfill({ status: 503 });
     if (url.pathname !== "/api/tasks") return route.continue();
     if (denied) return route.fulfill({ status: denied });
@@ -110,6 +117,7 @@ test("a lost habit response retries the same receipt", async ({ page }) => {
       return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
     }
     if (url.pathname === "/api/goals") return route.fulfill({json:emptyGoals()});
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     if (url.pathname !== "/api/habits") return route.continue();
     const {day,change} = route.request().postDataJSON();
     if (change) {
@@ -138,6 +146,7 @@ test("independent goal loading, retry identity and expired save remove the entir
     const url=new URL(route.request().url());
     if(url.origin!==origin) return route.abort();
     const {today:day}=emptyGoals();
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     if(url.pathname==="/api/tasks") return route.fulfill({json:{active:[],completed:[],next:null,daily:{day,focus:{ids:[],version:0},finished:[]}}});
     if(url.pathname==="/api/habits") return route.fulfill({json:{day,today:day,detail:null,habits:[],logs:[],corrections:[],streaks:null}});
     if(url.pathname!=="/api/goals") return route.continue();
@@ -181,6 +190,7 @@ test("expired journal save removes private content and the open draft", async ({
     if (url.pathname === "/api/goals") return route.fulfill({ json: emptyGoals() });
     if (url.pathname === "/api/habits") return route.fulfill({ json: { day, today: day, detail: null, habits: [],
       logs: [], corrections: [], streaks: null } });
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     if (url.pathname !== "/api/journal") return route.continue();
     expect(url.search).toBe("");
     const body = route.request().postDataJSON();
@@ -212,6 +222,7 @@ test("configured header keeps Goals and Journal reachable at 320px", async ({ pa
     if (url.pathname === "/api/habits") return route.fulfill({ json: { day, today: day, detail: null, habits: [],
       logs: [], corrections: [], streaks: null } });
     if (url.pathname === "/api/journal") return route.fulfill({ json: { view: "list", rows: [] } });
+    if (url.pathname === "/api/career") return route.fulfill({ json: emptyCareer });
     return route.continue();
   });
   await page.goto(origin);

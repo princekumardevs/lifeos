@@ -2,6 +2,8 @@ import { memo, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, CalendarX2, Check, CircleCheck, Clock3, Ellipsis, Flag, Inbox, ListChecks, Plus, Star, X, type LucideIcon } from "lucide-react";
 import { agenda, dailyPlan, date, ist, late, missed, nextMonday, reschedule, shift, type Change, type Snapshot, type Task, type View } from "../lib/tasks";
 import { eventTime } from "./task-editor";
+import { ActionRow } from "./career";
+import type { CareerAction } from "../lib/career";
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 function dateLabel(date: string, today: string, time: string | null) {
@@ -62,7 +64,9 @@ const TaskRow = memo(function TaskRow({ item, today, overdue, view, saving, edit
 
 type Daily = NonNullable<Snapshot["daily"]>;
 
-export function TaskList({ view, clock, rows, completed, daily, plan, week, review, add, ...actions }: Omit<RowActions, "actions"> & {
+export function TaskList({ view, clock, rows, completed, daily, plan, week, review, add, career, openCareer, ...actions }: Omit<RowActions, "actions"> & {
+  career: CareerAction[];
+  openCareer: (id: string) => void;
   view: View;
   clock: Date;
   rows: Task[];
@@ -77,13 +81,21 @@ export function TaskList({ view, clock, rows, completed, daily, plan, week, revi
   const [menu, setMenu] = useState<Task | null>(null);
   function group(label: string, Icon: LucideIcon, items: Task[], day?: string) {
     if (!items.length && !day) return null;
+    const events = day ? career.filter(x => x.day === day) : [];
+    const entries: (Task | CareerAction)[] = [...items, ...events];
+    if (events.length) {
+      const time = (x: Task | CareerAction) => ("key" in x || x.planned === day ? x.time : x.deadline) ?? "z";
+      entries.sort((a,b) => time(a).localeCompare(time(b)));
+    }
     return (
       <section aria-label={label} key={day ?? label} className={day ? "agenda" : undefined}
         id={day && `agenda-${day}`} tabIndex={day ? -1 : undefined}>
-        <h2><Icon />{label}<span>{items.length}</span>
+        <h2><Icon />{label}<span>{items.length + events.length}</span>
           {day && <button aria-label={`Add task for ${day}`} disabled={actions.saving} onClick={() => add(day)}><Plus /></button>}
         </h2>
-        {items.map((item) => day && item.cutoff === day && item.planned && item.planned !== day &&
+        {entries.map((item) => "key" in item ?
+          <ActionRow key={item.key} action={item} open={openCareer} clock={clock} disabled={actions.saving} />
+          : day && item.cutoff === day && item.planned && item.planned !== day &&
           item.planned >= week && item.planned < shift(week, 7) ?
           <button key={item.id} className="deadline-link deadline" disabled={actions.saving} onClick={() => actions.edit(item)}>
             <Flag />{late(item, clock) ? "Overdue" : "Deadline"} {item.deadline} · {item.title}

@@ -115,14 +115,16 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 
 ### Phase 7B — Notifications and reminder reliability · In progress
 
-- **Objective and scope:** SYS-003 and only the reminder subset of SYS-001 are implemented locally. Owner account → Reminders covers plans, deadlines, habits, reflections and weekly reviews. See [behavior](AUTOMATIONS.md) and [rollout](REMINDERS.md). Recurring tasks and general automations remain separate.
+- **Objective and scope:** SYS-003 and the reminder subset of SYS-001 are deployed. Owner account → Reminders covers plans, deadlines, habits, reflections and weekly reviews. See [behavior](AUTOMATIONS.md) and [operations](REMINDERS.md). Recurring tasks and general automations remain separate.
 - **Dependencies and boundary:** stable shell, reliable time rules, explicit permissions and feasible scheduling. Keep private responses out of caches. Offline cloud writes need a separate design.
-- **Acceptance and verification:** Phase 7B.1 covers concurrent edits at [final dispatch](AUTOMATIONS.md#delivery-and-interruption) locally. Verify hosted scheduling, Android installation and updates, permission denial, quiet hours, expiry, duplicate delivery, revocation, offline resume and service worker upgrades.
+- **Acceptance and verification:** owner confirmed Cloudflare minute scheduling, database heartbeat and receipt of a test notification. Phase 7B.1 covers concurrent edits at [final dispatch](AUTOMATIONS.md#delivery-and-interruption) locally. [Android Chrome, Windows Chrome/Edge and long-term reliability checks](TESTING.md#phase-7b-verification) remain open.
 - **Risk and exit:** operating systems may suppress notifications. Exit with measured delivery behavior, visible failures and a documented fallback for critical deadlines.
 
 ## Connected modules and insight
 
-### Phase 8 — Career and placement assistant · Planned
+### Phase 8 — Career and placement assistant · In progress
+
+**CAR-001 implemented locally.** Independent applications, stage and activity history, offer comparison, onboarding, archive, task deadlines, Today and Upcoming. [Migration and rollback](DATABASE.md#phase-8-upgrade-order) and [local evidence](TESTING.md#phase-8-local-verification). Hosted migration, isolation, recovery and physical-device acceptance remain open. CAR-002 is deferred.
 
 - **Objective and scope:** track separate applications, confirmed deadlines, stages, interview activity, documents and offers. Add reviewed Gmail suggestions only when feasible.
 - **Dependencies and boundary:** tasks, calendar, privacy and optional reminder channels. Manual flow first; separate mail consent. No automatic applications.
