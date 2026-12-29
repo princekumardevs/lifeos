@@ -1,6 +1,6 @@
 # Integration contracts
 
-Google identity through Supabase Auth and Phase 7B Web Push are the current user-facing integrations. GitHub repository hosting and CI are development tools. Other flows below are proposals. Verify live provider configuration separately.
+Google identity through Supabase Auth, Phase 7B Web Push and the read-only FitTrack v1 summary are current integrations. FitTrack 9B is implemented locally; hosted acceptance is pending. GitHub repository hosting and CI are development tools. Other flows below are proposals. Verify live provider configuration separately.
 
 ## Shared requirements for future adapters
 
@@ -44,16 +44,23 @@ Google identity through Supabase Auth and Phase 7B Web Push are the current user
 | Disconnect and privacy | Stop processing, revoke the mail grant, remove tokens and unnecessary cached bodies. Retain confirmed owner records with minimal provenance. No external AI transfer by default. |
 | Cost and limits | Check restricted-scope rules, verification obligations, possible assessment costs, quotas and processing expense. Defer connection if requirements exceed the personal budget. |
 
-### FitTrack · Planned, read-only first
+### FitTrack · Implemented locally, read-only v1
 
-| Concern | Proposed contract |
+**Pinned contract:** [FitTrack `f2fb9c1` · LIFEOS_INTEGRATION.md](https://github.com/princekumardevs/fitness-app/blob/f2fb9c18402b88096ec2b726dc948691295890cb/docs/LIFEOS_INTEGRATION.md). FitTrack owns all fitness and nutrition records. LifeOS is a read-only consumer for the current IST day. No database access, writes, migrations, dependencies, workers, queued sync or second logger exist.
+
+**Owner-confirmed Phase 9A hosted acceptance:** unauthorized GET 401; authorized GET 200; normal FitTrack route with the integration token 401; unsupported POST 405; schema version 1; source `fittrack`; scope `server_only`; `Cache-Control: private, no-store`. These checks confirm the source endpoint only, not LifeOS's Phase 9B deployment.
+
+| Concern | Current contract |
 | --- | --- |
-| Purpose and ownership | [FitTrack](https://github.com/princekumardevs/fitness-app) owns all fitness and nutrition records. Display selected summaries in LifeOS and link back for edits. |
-| Permissions and flow | Agree a supported read-only contract with FitTrack first. Use independent, revocable credentials scoped to the owner's selected summaries. No direct database access, shared database credentials or duplicate logging. |
-| Sync and duplicates | Start on demand with visible last successful sync. Validate units, dates and source versions. Reconcile by source record or metric and period. Link a completion to a habit once when explicitly enabled. |
-| Failure and retry | Distinguish disconnected, unavailable, stale, no scheduled activity and confirmed zero. Never infer failure to exercise from missing data. Offer manual retry with bounded backoff. |
-| Disconnect and privacy | Stop reads and derived updates, revoke credentials, hide unauthorized cached health data and explain retained links. Leave FitTrack untouched. |
-| Cost and limits | Expect storage and request costs to depend on the agreed interface and frequency. No supported endpoint or quota has been verified. No medical diagnosis. |
+| LifeOS configuration | Set `FITTRACK_API_URL` to a trusted HTTPS origin (optional root slash, no credentials, other path, query or fragment). The owner receives the validated origin for **Open FitTrack**. Keep `FITTRACK_INTEGRATION_TOKEN` (64 hex characters from 32 random bytes) on the server and out of Git and logs. FitTrack stores only its SHA-256 digest. Leave both settings empty in local preview. Missing or malformed settings disable Health only. |
+| Request boundary | `POST /api/fittrack` uses existing owner authorization, exact origin, zero-byte body and no URL parameters. Only after authorization and validation does the server call the fixed upstream path with one bearer header. Redirects are rejected, upstream bodies and headers are not forwarded, timeout is eight seconds and response limit is 16 KiB. |
+| Data and freshness | Strict schema forbids missing nullable keys or extra keys. Shows scheduled plan vs recorded state separately, active Hybrid block, through-today weekly sessions vs unique training days, latest measured weight with actual date, and today's steps/sleep/calories/protein with separate calorie confirmation. Missing is never zero or a missed workout; a rest day may contain a completed session. `generatedAt` is snapshot generation time, not device-sync proof; source queries may straddle a concurrent save. Refresh after syncing FitTrack. |
+| Failure and retry | Distinguishes LifeOS authorization (401/403), configuration (503), credential rejection (502), rate limit (429), network (502), timeout (504), unsupported version (502), invalid payload (502), date mismatch (502) and source unavailability (503). No automatic retries. FitTrack allows 30 attempts per IP per minute per API process; honor `Retry-After`, wait and use explicit retry. Upstream 401 never signs out LifeOS. Recovery is manual refresh after fixing configuration, source availability or clocks. |
+| Privacy | Values stay in authorized React memory only. Never write to IndexedDB, Web Storage, Cache Storage, service-worker caches, URLs, analytics, database tables or logs. Clear on sign-out, authorization loss, credential rejection, invalid payload, unavailable source, offline transition, leaving the module or IST mismatch. Late answers cannot restore cleared values. Open FitTrack uses only the validated origin without credentials. |
+| Token rotation and revocation | Pause reads. Generate a new 32-byte token and SHA-256 digest. Replace FitTrack's single digest on every API instance and restart, replace LifeOS's secret and redeploy, verify the old token fails, resume. Revoke by removing both values and confirming configuration fails closed. FitTrack changes no login, records or migrations. |
+| Cost and limits | No new infrastructure or storage. One bounded GET per deduplicated authorized browser refresh. The endpoint is current-day only and has no historical, trend, goal-progress, habit/task-completion or AI operations. No medical or dietary advice. |
+
+**Separate future requirements:** historical health reviews, FitTrack trends and analytics, training/day aggregates copied into frozen reviews, automatic habit/task completion, goal updates, device sync proof and AI recommendations require separate contracts, consent and explicit approval. Live health values are never inserted into existing frozen historical reviews.
 
 ### GitHub · Repository and CI in use; product integration planned
 

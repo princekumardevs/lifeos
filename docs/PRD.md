@@ -63,7 +63,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 **Core and expansion.** Keep overdue deadlines separate from missed plans. Show today's schedule, upcoming events and daily progress as sources become available. Keep habit progress distinct and offer links to the journal, morning reflection and evening review without copying private text. Add a workout summary and learning targets later.
 
-**Data and boundaries.** Read dated task, calendar, habit, FitTrack and learning projections with source IDs, completion state and freshness. Store priority selections and layout choices separately. Respect source visibility and keep sensitive details out of summaries by default.
+**Data and boundaries.** Read dated task, calendar, habit, FitTrack and learning projections with source IDs, completion state and freshness. Store priority selections and layout choices separately. Respect source visibility and keep sensitive details out of summaries by default. Today's compact Health summary shows scheduled work, recorded state and available steps/sleep; it does not block other modules when unavailable.
 
 **States and acceptance.** On verified emptiness offer capture. On failure show retry or stale status per source; a failed read must never declare the day clear. At midnight recalculate relevant work without moving plans. An item both overdue and missed appears once with both reasons; opening it reaches the authoritative record. Omit unavailable widgets until useful.
 
@@ -135,7 +135,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 ### 7. Health and Fitness
 
-**P2 · Status:** planned. [FitTrack](https://github.com/princekumardevs/fitness-app) remains the authority for fitness and nutrition.
+**P2 · Status:** read-only current-day summary implemented locally; hosted Phase 9B acceptance pending. [FitTrack](https://github.com/princekumardevs/fitness-app) remains the authority for fitness and nutrition.
 
 **Purpose and workflow.** Check training alongside daily plans without duplicate logging. View today's scheduled workout, completion, current phase and last successful synchronization; open FitTrack for the original record.
 
@@ -143,7 +143,7 @@ Priority guides release order for the smallest useful capability. Advanced featu
 
 **Data and boundaries.** Use separate credentials and a read-only contract for authorized summaries, units, source dates and freshness. No direct FitTrack database access or duplicate fitness entry. Share only permitted projections with Today, habits, goals and reviews.
 
-**States and acceptance.** Distinguish disconnected, no scheduled workout, missing measurements and service failure. Show dated stale data only while authorized. Missing data never becomes zero or an inferred missed workout. A repeat sync leaves one result per source observation; disconnect stops access without changing FitTrack.
+**States and acceptance.** Distinguish connected, not configured, loading, temporarily unavailable, no resolved plan, missing measurements and service failure. Show the measurement date for weight and the source date; never treat missing as zero, scheduled work as performed or a rest-day workout as impossible. Show calorie confirmation explicitly. Source dates must match the current IST day. Clear private values on authorization loss, sign-out, failure, day rollover or revocation; never persist them in browser storage, caches, URLs, database tables, analytics or logs. Repeat requests are deduplicated in memory and explicit refresh recovers. Historical reviews keep frozen evidence and never receive live fitness values.
 
 ### 8. Career and Placements
 

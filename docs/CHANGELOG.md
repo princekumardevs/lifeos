@@ -4,6 +4,17 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 9B.1 — Health recovery · local
+
+- FIT-001: **Retry Health** becomes available when FitTrack’s `Retry-After` period ends, including after leaving and returning or reconnecting during the wait. Expiry sends no request and restores no health values.
+- A client timeout while reading the response body now shows the timeout message. Malformed JSON still shows an invalid summary. [Regression evidence](TESTING.md#phase-9b1-local-verification).
+
+### Phase 9B — Read-only FitTrack Health · local
+
+- FIT-001: Health destination and compact Today summary show connection state, scheduled workout versus recorded state, Hybrid block, weekly completed sessions and unique training days, latest weight with date, and daily metrics with calorie confirmation. Missing and zero remain distinct; no target or recommendation UI.
+- Server-only `POST /api/fittrack` validates exact origin, owner, empty body, HTTPS configuration and 64-hex token, then calls the fixed v1 endpoint with redirect rejection, no-store, timeout and size limits. Strict schema and IST date checks protect private in-memory values; failures are sanitized and clear client data. No dependency, migration, database table, FitTrack change or stored health data. [Local verification](TESTING.md#phase-9b-local-verification); hosted acceptance pending.
+- Phase 9A source acceptance is owner-confirmed against FitTrack `f2fb9c1`: unauthorized 401, authorized 200, ordinary route 401, POST 405, schema 1, source `fittrack`, scope `server_only`, private no-store. This does not establish Phase 9B deployment.
+
 ### Phase 8 — Career and placement assistant · local
 
 - CAR-001: manual applications and stage histories, recruitment dates and amendments, offer comparison, onboarding checklists and reversible archive. Confirmed actions appear in Today and Upcoming. Optional linked task deadlines use existing reminder settings.

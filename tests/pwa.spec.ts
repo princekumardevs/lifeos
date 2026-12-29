@@ -15,6 +15,7 @@ async function cloud(page: Page) {
     const { origin: host, pathname } = new URL(route.request().url());
     if (host !== origin) return route.abort();
     if (api.expired) return route.fulfill({ status: 401 });
+    if (pathname === "/api/fittrack") return route.fulfill({ status: 503 });
     const body = route.request().postDataJSON();
     const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     if (pathname === "/api/habits") {
