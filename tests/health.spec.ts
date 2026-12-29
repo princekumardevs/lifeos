@@ -15,10 +15,11 @@ const example: Summary = {
 };
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-async function mock(page: Page) {
+async function mock(page: Page, advanceClock = false) {
   const api = { calls: 0, status: 200, error: "", failTasks: false,
     data: structuredClone(example), hold: Promise.resolve() };
-  await page.clock.setFixedTime(new Date(at));
+  if (advanceClock) await page.clock.install({ time: new Date(at) });
+  else await page.clock.setFixedTime(new Date(at));
   await page.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -99,6 +100,76 @@ test("slow Health coalesces navigation and refresh without blocking Today; indep
   await button(page, "Refresh Health").click();
   await expect(page.getByRole("heading", { name: "Sign in to LifeOS" })).toBeVisible();
   await expect(page.locator(".workspace")).toHaveCount(0);
+});
+
+for (const scenario of ["navigate away and return", "disconnect and reconnect", "stay on Health"]) {
+  test(`429 cooldown: ${scenario}, then retry explicitly`, async ({ page, context }) => {
+    const api = await mock(page, true);
+    await page.goto(cloud);
+    await expect(button(page, "Open Health")).toContainText("Recovery day");
+    await page.clock.pauseAt(new Date(Date.parse(at) + 60000));
+    api.status = 429;
+    await button(page, "Health").click();
+    await page.clock.runFor(1);
+    const status = page.locator(".health-status");
+    await expect(status).toContainText("limiting requests");
+    await expect(page.getByText(/Recovery day/)).toHaveCount(0);
+    api.status = 200;
+    if (scenario === "navigate away and return") {
+      await button(page, "Goals").click();
+      await expect(status).toHaveCount(0);
+      await button(page, "Health").click();
+    } else if (scenario === "disconnect and reconnect") {
+      await context.setOffline(true);
+      await expect(status).toContainText("Reconnect to refresh Health");
+      await context.setOffline(false);
+    }
+    await expect(status).toContainText("limiting requests");
+    await page.clock.runFor(29998);
+    await button(page, "Refresh").click();
+    await expect(button(page, "Retry Health")).toHaveCount(0);
+    expect(api.calls).toBe(2);
+    await page.clock.runFor(2);
+    await expect(status).not.toContainText("Loading");
+    await expect(button(page, "Retry Health")).toBeEnabled();
+    await page.clock.fastForward(60000);
+    expect(api.calls).toBe(2);
+    await button(page, "Retry Health").click();
+    await expect(status).toContainText("Connected");
+    expect(api.calls).toBe(3);
+  });
+}
+
+test("client timeout while consuming JSON is distinct from malformed JSON", async ({ page }) => {
+  const api = await mock(page);
+  await page.goto(cloud);
+  await expect(button(page, "Open Health")).toContainText("Recovery day");
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    const timeout = new AbortController();
+    const original = AbortSignal.timeout;
+    AbortSignal.timeout = () => timeout.signal;
+    window.fetch = async (input, options) => {
+      const response = await fetch(input, options);
+      if (input !== "/api/fittrack") return response;
+      AbortSignal.timeout = original;
+      window.fetch = fetch;
+      response.json = async () => {
+        timeout.abort(new DOMException("Deadline", "TimeoutError"));
+        throw options?.signal?.reason;
+      };
+      return response;
+    };
+  });
+  await button(page, "Health").click();
+  await expect(page.locator(".health-status")).toContainText("too long to respond");
+  await expect(page.getByText(/Recovery day/)).toHaveCount(0);
+  await page.route("**/api/fittrack", route => route.fulfill({ contentType: "application/json", body: "{" }), { times: 1 });
+  await button(page, "Retry Health").click();
+  await expect(page.locator(".health-status")).toContainText("invalid summary");
+  await button(page, "Retry Health").click();
+  await expect(page.getByText("Rest · Recovery day")).toBeVisible();
+  expect(api.calls).toBe(3);
 });
 
 test("midnight invalidates prior day; explicit retry verifies new date and incomplete calories", async ({ page }) => {

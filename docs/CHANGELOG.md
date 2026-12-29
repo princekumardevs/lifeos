@@ -4,6 +4,11 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Phase 9B.1 — Health recovery · local
+
+- FIT-001: **Retry Health** becomes available when FitTrack’s `Retry-After` period ends, including after leaving and returning or reconnecting during the wait. Expiry sends no request and restores no health values.
+- A client timeout while reading the response body now shows the timeout message. Malformed JSON still shows an invalid summary. [Regression evidence](TESTING.md#phase-9b1-local-verification).
+
 ### Phase 9B — Read-only FitTrack Health · local
 
 - FIT-001: Health destination and compact Today summary show connection state, scheduled workout versus recorded state, Hybrid block, weekly completed sessions and unique training days, latest weight with date, and daily metrics with calorie confirmation. Missing and zero remain distinct; no target or recommendation UI.

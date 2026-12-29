@@ -5,7 +5,7 @@ import { ist } from "../lib/tasks";
 const errors = {
   configuration: "Check the FitTrack server settings.",
   credential: "FitTrack rejected the integration credential. Check the server settings.",
-  rate: "FitTrack is limiting requests. Wait before retrying.",
+  rate: "FitTrack limited requests. You can retry now.",
   timeout: "FitTrack took too long to respond.",
   network: "Couldn’t reach FitTrack. Check the connection and retry.",
   version: "This FitTrack version isn’t supported.",
@@ -34,7 +34,8 @@ export function useHealth(local: boolean, view: "Health" | "Today" | null, today
   const [previousDay, setPreviousDay] = useState(day);
   if (day !== previousDay) {
     setPreviousDay(day);
-    setResult({});
+    // Keep the retry action available after the cooldown, without retaining observations.
+    setResult(retryAt ? { error: "rate" } : {});
   }
   useEffect(() => () => {
     active.current?.abort();
@@ -77,6 +78,7 @@ export function useHealth(local: boolean, view: "Health" | "Today" | null, today
         return failed(code && Object.hasOwn(errors, code) ? code as keyof typeof errors : "source");
       const parsed = healthResponse.safeParse(await response.json().catch(() => null));
       if (request.signal.aborted) return;
+      if (timeout.aborted) return failed("timeout");
       if (!parsed.success) return failed("payload");
       if (day !== ist() || !currentDates(parsed.data.summary, day)) return failed("date");
       setResult({ data: parsed.data, refreshed: Date.now() });
@@ -107,8 +109,9 @@ export function useHealth(local: boolean, view: "Health" | "Today" | null, today
 
   const error = retryAt ? "rate" : result.error;
   const status = local || error === "configuration" ? "Not configured" :
-    offline || error ? "Temporarily unavailable" : result.loading || !result.data ? "Loading…" : "Connected";
+    !enabled || error ? "Temporarily unavailable" : result.loading || !result.data ? "Loading…" : "Connected";
   const detail = local ? "FitTrack is disconnected in local preview." :
-    offline ? "Reconnect to refresh Health." : error ? errors[error] : "";
+    offline ? "Reconnect to refresh Health." : retryAt ? "FitTrack is limiting requests. Wait before retrying." :
+    error ? errors[error] : "";
   return { ...result, status, detail, refresh, canRetry: enabled && !retryAt && !!error };
 }

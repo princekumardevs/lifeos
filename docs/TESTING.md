@@ -175,6 +175,14 @@ Final results: lint, standalone typecheck, production build and `git diff --chec
 - Synthetic captures: set `HEALTH_SCREENSHOTS` to an absolute directory outside Git before `npm run e2e`. Generated **60 full-page PNGs** covering dark and light at five widths for loading, connected, missing, failed, disconnected and Today states. Inspected representative contact sheets from both themes and verified overflow, navigation targets and state text across all widths.
 - **Separate future checks:** hosted Phase 9B configuration, real credentials, token rotation/revocation, 30-per-minute upstream limits, platform log redaction, actual FitTrack cold-start latency and Android/Windows physical-device keyboard, TalkBack and zoom remain unverified. Never run these with production records in automated tests.
 
+### Phase 9B.1 local verification
+
+Before changing the hook at `99a68c7`, [Playwright](../tests/health.spec.ts) reproduced three failures. After a 429, returning from Goals or reconnecting during the cooldown left Health on “Loading…” after expiry. Staying on Health passed as the control. A simulated client deadline during `response.json()` produced the invalid-summary message.
+
+All four cases now pass. The browser clock advances through a 30-second `Retry-After`. Global refresh during the wait sends no Health request. **Retry Health** becomes available at expiry, another minute passes without polling, and one click makes one successful request. The timeout test also checks malformed JSON, cleared observations and successful retry.
+
+Lint, standalone typecheck, production build and `git diff --check` passed. **103 Node + 59 Chromium = 162 passed**, including all 158 previous tests, with zero failures or skips. Both Deno worker tests passed separately. Build and browser checks used an isolated copy without environment files, synthetic loopback data and mocked responses. Hosted acceptance remains pending.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.
