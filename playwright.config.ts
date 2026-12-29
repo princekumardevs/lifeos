@@ -10,6 +10,8 @@ export default defineConfig({
     // cloud request can only target a non-service loopback port.
     env: {
       APP_ORIGIN: baseURL,
+      FITTRACK_API_URL: "",
+      FITTRACK_INTEGRATION_TOKEN: "",
       OWNER_EMAIL: "",
       SUPABASE_PUBLISHABLE_KEY: "",
       SUPABASE_URL: "http://127.0.0.1:1",
@@ -23,6 +25,8 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       APP_ORIGIN: "http://127.0.0.1:3128/",
+      FITTRACK_API_URL: "",
+      FITTRACK_INTEGRATION_TOKEN: "",
       OWNER_EMAIL: "owner@example.invalid",
       SUPABASE_PUBLISHABLE_KEY: "synthetic",
       SUPABASE_URL: "http://127.0.0.1:1",

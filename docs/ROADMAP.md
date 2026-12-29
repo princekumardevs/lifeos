@@ -131,12 +131,16 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 - **Acceptance and verification:** simulate parallel companies, duplicate notices, ambiguous dates and amendments. Verify one event per confirmation and inspect source lineage.
 - **Risk and exit:** uncertain dates and sensitive mail require review. Exit with a dependable manual pipeline and any enabled extraction safely reviewable.
 
-### Phase 9 — FitTrack integration · Planned
+### Phase 9 — FitTrack integration · In progress
 
-- **Objective and scope:** show authorized fitness and nutrition summaries with clear freshness in Today and reviews.
+**Phase 9A source contract confirmed.** FitTrack commit `f2fb9c1` and its pinned [integration contract](https://github.com/princekumardevs/fitness-app/blob/f2fb9c18402b88096ec2b726dc948691295890cb/docs/LIFEOS_INTEGRATION.md) were owner-confirmed on hosting: unauthorized GET 401, authorized GET 200, normal route with integration token 401, unsupported POST 405, schema 1, source `fittrack`, scope `server_only`, private no-store. FitTrack remains independent and authoritative.
+
+**Phase 9B implemented locally (FIT-001).** Read-only current-day Health and compact Today summary, server-only credentials, strict contract validation, in-memory-only sync and explicit failure recovery. No browser storage, database migration, dependencies, FitTrack writes, automatic habit/task completion, goal changes, AI recommendations or historical review injection. Local verification is recorded in [testing](TESTING.md#phase-9b-local-verification); hosted Phase 9B acceptance, live token rotation and physical-device review remain pending. FIT-002 trends and history remain separate.
+
+- **Objective and scope:** show authorized fitness and nutrition summaries with clear freshness in Today and reviews (current-day summary only in 9B).
 - **Dependencies and boundary:** agreed read-only interface and separate credentials. FitTrack stays independent. No direct database access or duplicated logging.
 - **Acceptance and verification:** use synthetic contract fixtures for missing values, units, provider outage, repeated sync and revocation. Verify permission boundaries before connection.
-- **Risk and exit:** interface availability remains unknown. Exit when data is traceable, missing values stay unknown and disconnection leaves core tasks usable.
+- **Risk and exit:** interface availability now confirmed; hosted consumer verification and a deliberate history contract remain pending. Exit when hosted 9B checks pass and failures keep tasks usable.
 
 ### Phase 10 — Learning management · Planned
 

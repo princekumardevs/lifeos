@@ -2,11 +2,16 @@
 
 [Repository](https://github.com/princekumardevs/lifeos) · [Production](https://lifeos-beta-azure.vercel.app) · [Roadmap](docs/ROADMAP.md)
 
-LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports deployment through Phase 6.1 at `75bba2e` and 19/19 independent SQL checks passing. Phase 7B reminders are live with owner-confirmed scheduling, heartbeat and test delivery. [Device and reliability checks](docs/TESTING.md#phase-7b-verification) remain open. The 2027 milestone does not limit which years the planner supports.
+LifeOS is a private web app for one owner, designed for an Android phone and Windows laptop. The owner reports deployment through Phase 6.1 at `75bba2e` and 19/19 independent SQL checks passing. Phase 7B reminders are live with owner-confirmed scheduling, heartbeat and test delivery. [Device and reliability checks](docs/TESTING.md#phase-7b-verification) remain open. Phase 9B adds a local, read-only FitTrack Health view; hosted Phase 9B acceptance remains pending. The 2027 milestone does not limit which years the planner supports.
 
 **Stack:** Next.js App Router, React, strict TypeScript, Tailwind CSS, Zod, Supabase Auth and PostgreSQL with row-level security (RLS). IndexedDB powers a development preview. GitHub Actions runs checks; Vercel hosts the app.
 
 ## Using the planner
+
+**Phase 9 · Health (local, read-only FitTrack).** Choose **Health** in the phone module row or desktop sidebar. It shows connection state, today's scheduled workout and recorded state, the active Hybrid block, completed sessions and unique training days this week, the latest recorded weight and date, and today's steps, sleep, logged calories and protein with explicit calorie confirmation. Missing values stay “Not recorded” and zero stays zero. **Open FitTrack** links to the validated configured HTTPS origin without credentials. [Pinned v1 contract](https://github.com/princekumardevs/fitness-app/blob/f2fb9c18402b88096ec2b726dc948691295890cb/docs/LIFEOS_INTEGRATION.md). Today includes a compact Health summary; FitTrack cold starts or failures cannot block tasks, habits, goals or other modules.
+
+- **Server configuration:** set both `FITTRACK_API_URL` (trusted HTTPS origin without credentials, path, query or fragment) and `FITTRACK_INTEGRATION_TOKEN` (the dedicated 64-hex credential) in the server environment. Missing or malformed settings show **Not configured**. Local preview never contacts FitTrack and shows disconnected state.
+- **Privacy and recovery:** Health displays private values in the authorized page only. They are not saved in browser storage, caches, URLs, database tables or logs, and are cleared on sign-out, authorization loss, source failure or IST day mismatch. Browser requests carry no URL and no body; the server calls FitTrack through a fixed path with a bounded timeout, size limit and no redirects. Upstream 401 shows an unavailable state and does not sign out LifeOS. Use **Refresh Health** or **Retry Health** after fixing the source; sustained 429 responses honor bounded retry guidance and are not polled. FitTrack exposes a current-day snapshot only: this phase adds no history, trends, habit/task completion, goal updates, recommendations or analytics.
 
 **Phase 8 · Career (local, pending [upgrade and hosted checks](docs/DATABASE.md#phase-8-upgrade-order)).** Choose Career in the phone header or laptop sidebar. Add one application per role or cycle. Edit the stage freely; expand Application details & stage history to review changes. Search Applications or Archived, browse Pipeline by stage, compare recorded terms under Offers and review requirements under Onboarding. Archive and restore keep history.
 
@@ -89,6 +94,8 @@ Install Chromium once if needed. Build first and stop other Next development ser
 | `OWNER_EMAIL` | Exact verified Google email for this environment |
 | `SUPABASE_URL` | Development project's URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Same project's publishable key |
+| `FITTRACK_API_URL` | Optional trusted HTTPS FitTrack origin; root only, no credentials, path, query or fragment |
+| `FITTRACK_INTEGRATION_TOKEN` | Optional server-only 64-character hexadecimal FitTrack credential; never expose to the browser |
 
 Keep the repository private. Check `git status --short` before sharing changes. Only the environment template belongs in Git. Never place database passwords, service role keys, Supabase secret keys or Google client secrets in the app settings.
 
@@ -117,6 +124,7 @@ The production site already exists. For an authorized new setup, import the priv
 Set the four variables for **Production** only with the production project and exact `APP_ORIGIN`, then redeploy when authorized. Keep previews isolated. Follow the [release checks](docs/TESTING.md) on Android and Windows, including signed-out `GET /api/tasks` (401 when configured), owner isolation and sign-out. Hosted acceptance remains open.
 
 - **Login loop:** check the provider, audience, verified email, owner UUID, domain and both callback URLs. **Save blocked:** check the exact origin, including protocol and port. Restart or redeploy after setting changes.
+- **FitTrack unavailable:** **Not configured** means server settings are absent or invalid; **Temporarily unavailable** covers source outage, timeout, rate limit, credential rejection, unsupported schema or date mismatch. Keep tasks usable and use explicit retry. To rotate the credential, pause reads, replace the FitTrack SHA-256 digest on every API instance, replace the LifeOS token, verify the old token fails, then resume. To revoke, remove the FitTrack digest and LifeOS token. No FitTrack data or migrations are involved.
 - **Service unavailable:** check configuration and provider health, then retry. Preserve drafts before reloading. See [error handling](docs/ARCHITECTURE.md).
 - **Recovery:** check [Supabase backups](https://supabase.com/docs/guides/platform/backups), keep independent encrypted copies and rehearse an isolated restore including identity mapping. Follow the [recovery procedure](docs/SECURITY.md#backup-and-recovery). Production recovery is unverified; use sample data until authorization and recovery are verified.
 

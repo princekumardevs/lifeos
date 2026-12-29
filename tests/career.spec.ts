@@ -174,6 +174,7 @@ async function mock(page: Page) {
     if (url.pathname === "/api/habits") return route.fulfill({ json: { day: today, today, detail: null, habits: [],
       logs: [], corrections: [], streaks: null } });
     if (url.pathname === "/api/goals") return route.fulfill({ json: { today, goals: [], tasks: [], visions: [] } });
+    if (url.pathname === "/api/fittrack") return route.fulfill({ status: 503 });
     if (url.pathname !== "/api/career") return route.continue();
     expect(url.search).toBe("");
     expect(route.request().method()).toBe("POST");

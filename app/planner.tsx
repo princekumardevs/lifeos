@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Bell, BookOpen, BriefcaseBusiness, CalendarDays, CircleAlert, CircleCheck, CircleUserRound, Inbox, ListChecks, LoaderCircle, Repeat2,
+  Activity, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CircleAlert, CircleCheck, CircleUserRound, Inbox, ListChecks, LoaderCircle, Repeat2,
   ChevronLeft, ChevronRight, LogOut, Monitor, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sun, Star, Target,
 } from "lucide-react";
 import { activeFor, clearFilters, dailyPlan, date, inView, ist, matches, monday, shift, views, zone, type Change, type Filters, type Task, type View } from "../lib/tasks";
@@ -22,6 +22,8 @@ import { Offline, UpdateNotice, useInstall } from "./pwa";
 import { Reminders } from "./reminders";
 import { Career, CareerFeedback, TodayCareer } from "./career";
 import { useCareer } from "./use-career";
+import { Health, TodayHealth } from "./health";
+import { useHealth } from "./use-health";
 import { agendaActions, confirmedActions } from "../lib/career";
 
 export default function Planner({ local, notice }: { local: boolean; notice: string }) {
@@ -67,10 +69,10 @@ export default function Planner({ local, notice }: { local: boolean; notice: str
   </Offline>;
 }
 
-type Destination = View | "Habits" | "Goals" | "Journal" | "Reminders" | "Career";
+type Destination = View | "Habits" | "Goals" | "Journal" | "Reminders" | "Career" | "Health";
 const destinations = [...views, "Habits"] as const;
 const names = { Today: "Today", Inbox: "Inbox", Upcoming: "Upcoming", All: "All tasks", Habits: "Habits", Goals: "Goals", Journal: "Journal" };
-const icons = { Today: Sun, Inbox, Upcoming: CalendarDays, All: ListChecks, Habits: Repeat2, Goals: Target, Journal: BookOpen, Reminders: Bell, Career: BriefcaseBusiness };
+const icons = { Today: Sun, Inbox, Upcoming: CalendarDays, All: ListChecks, Habits: Repeat2, Goals: Target, Journal: BookOpen, Reminders: Bell, Career: BriefcaseBusiness, Health: Activity };
 const empty = {
   Today: "Your day is clear. Add a task or review your inbox.",
   Inbox: "No unplanned tasks. Add a task without a plan date to keep it here.",
@@ -117,6 +119,9 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   const today = ist(clock);
   const loseAccess = useCallback((code: 401 | 403) => controllerRef.current?.loseAccess(code), [controllerRef]);
   const showGoals = view === "Goals" || (view === "Today" && !review);
+  const health = useHealth(local, !signingOut && (view === "Health" || (view === "Today" && !review)) ? view : null,
+    today, offline, loseAccess);
+  const taskView = view === "Today" || view === "Inbox" || view === "Upcoming" || view === "All";
   const habits = useHabits(local, today, view === "Habits" || showGoals, loseAccess);
   const goals = useGoals(local, today, showGoals, loseAccess);
   const journal = useJournalWorkspace(local, today, view === "Journal", loseAccess);
@@ -146,11 +151,11 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   const filtered = filter && Object.entries(filter).some(([k, v]) => v && (view !== "Inbox" || k !== "plan"));
   const current = state.query?.filters === filter;
   const rows = useMemo(() => {
-    if (view === "Today" || view === "Habits" || view === "Goals" || view === "Journal" || view === "Reminders" || view === "Career") return [];
+    if (!taskView || view === "Today") return [];
     if (view === "Upcoming") return weekly.tasks.filter(t =>
       [t.planned, t.cutoff].some(d => d && d >= week && d < shift(week, 7)));
     return activeFor(data.active, view, today).filter(t => !filter || matches(t, filter, clock));
-  }, [data.active, view, today, filter, clock, week, weekly]);
+  }, [data.active, taskView, view, today, filter, clock, week, weekly]);
   const completed = current ? data.completed : [];
   const count = view === "Today" ? plan?.open : rows.length;
   const counts = useMemo(() => ({
@@ -222,6 +227,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
     void habits.refresh();
     void goals.refresh();
     void career.refresh();
+    void health.refresh();
     void journal.state.refresh();
   };
   const moduleSaving = saving || habits.saving || goals.saving || career.saving || journal.state.saving || signingOut || reminderBusy;
@@ -258,6 +264,8 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
             onClick={() => select("Journal")}><BookOpen /><span>Journal</span></button>
           <button className="goal-nav" aria-pressed={view === "Career"} title="Career" disabled={moduleSaving}
             onClick={() => select("Career")}><BriefcaseBusiness /><span>Career</span></button>
+          <button className="goal-nav" aria-pressed={view === "Health"} title="Health" disabled={moduleSaving}
+            onClick={() => select("Health")}><Activity /><span>Health</span></button>
         </div>
         <div className="sync">
           <SyncStatus state={state} offline={offline} />
@@ -295,7 +303,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
         {offline && <div role="status" className="notice">Offline. Data may be out of date. Saves won’t be queued.</div>}
         {!local && <UpdateNotice blocked={offline || moduleSaving || reminderDirty || !!draft || state.save !== "idle" ||
           !!habits.saveError || !!goals.saveError || !!career.saveError || !!journal.state.saveError} />}
-        {view !== "Habits" && view !== "Goals" && view !== "Journal" && view !== "Career" && view !== "Reminders" && <div className="page-head">
+        {taskView && <div className="page-head">
           <div>
             <h1>{review ? "Daily review" : names[view]}</h1>
             <p className="overview">
@@ -318,7 +326,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
           {state.save === "failed" && <button onClick={() => void controllerRef.current?.retry()}>Retry save</button>}
           <button onClick={() => controllerRef.current?.dismiss()}>Dismiss</button>
         </div>}
-        {view !== "Habits" && view !== "Goals" && view !== "Journal" && view !== "Career" && view !== "Reminders" && <>
+        {taskView && <>
         {view === "Today" && (review ? <>
           <div className="toolbar">
             <label>Review date<input type="date" max={today} value={review} disabled={saving} onChange={e => {
@@ -377,6 +385,8 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
         {view === "Today" && !review && <TodayGoals state={goals} disabled={saving || habits.saving}
           open={id => { select("Goals"); setGoalId(id); }} />}
         {view === "Today" && !review && <TodayCareer state={career} actions={careerActions} clock={clock} open={openCareer} disabled={moduleSaving} />}
+        {view === "Today" && !review && <TodayHealth state={health} disabled={moduleSaving} open={() => select("Health")} />}
+        {view === "Health" && <Health state={health} today={today} />}
         {view === "Career" && <Career state={career} clock={clock} selected={careerId} select={setCareerId}
           tasks={sourceTasks} openTask={open} />}
         {view === "Today" && !review && <TodayJournal disabled={moduleSaving} open={openJournal} />}

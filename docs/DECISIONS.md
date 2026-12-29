@@ -73,6 +73,11 @@ Keep IDs stable. When a decision changes, add a successor, mark the earlier one 
 - **ADR-035 — One application per opportunity.** Store the organization as optional application metadata. A single application version serializes stage history, current offer terms, repeated activities and requirements. Competing edits to different children can conflict; parallel applications remain independent. Acceptance and joining dates are activities so both the comparison and agenda can reference their status and source.
 - **ADR-036 — Linked deadline ownership.** Career owns a linked deadline and maintains its task projection in the same transaction via `save_task`. A trigger blocks independent edits to the projection. This preserves the Phase 7B worker’s reads and dispatch checks. An explicit link transfers control even for an identical existing deadline; unlink clears the projection. Preview upgrades the task database to v4 so cross-module writes can commit together. No new dependency or notification channel.
 
+## Phase 9 decisions · Adopted locally
+
+- **ADR-037 — Server-mediated, in-memory health snapshot.** The browser posts an empty request to `/api/fittrack`. The server authorizes the owner, keeps the token private and calls the fixed v1 path. A successful response includes the validated origin for **Open FitTrack**. A separate read-only hook keeps the current-day summary only in authorized memory, deduplicates requests and clears on failure or IST rollover. This prevents credential exposure and browser persistence without adding tables, a worker or a dependency. Trade-offs: no offline Health or history, and every revisit/refresh needs the network; hosted verification is still required.
+- **ADR-038 — Separate integration from planner actions.** FitTrack remains authoritative. Health never writes FitTrack, completes habits/tasks, changes goals or feeds frozen reviews. The endpoint is current-day only and source queries are not one transaction. Future automation, trends and review evidence require their own contracts, consent and approvals.
+
 ## Delivery and operating costs
 
 | ID and status | Context | Decision | Alternatives considered | Benefits | Trade-offs | Reconsider when |

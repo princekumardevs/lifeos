@@ -62,6 +62,14 @@ The [migration](DATABASE.md#phase-8-upgrade-order) limits reads using registered
 
 Save checklist metadata and safe references only. No credential, document upload or identity-number fields. Text guards reject common Aadhaar/PAN and labelled password formats, but arbitrary private text cannot be classified reliably. Never enter credentials, identity or bank numbers, document contents or secret-bearing URLs. References render as text and are never fetched. Private receipts and prior sources persist (REL-002).
 
+### Phase 9B FitTrack summary
+
+`POST /api/fittrack` uses the existing exact-origin, verified-Google-owner and registered UUID boundary, private no-store headers and empty sanitized failures. It requires an empty body and no query. FitTrack configuration (`FITTRACK_API_URL`, `FITTRACK_INTEGRATION_TOKEN`) is server-only and validated before I/O: HTTPS root origin without credentials, path, query or fragment, and 64 hexadecimal token characters. Missing or invalid settings disable only Health. The current FitTrack token is never sent to the browser; FitTrack stores its SHA-256 digest. Send exactly one bearer header to the fixed versioned path; reject redirects, use a no-store request, eight-second timeout and 16 KiB response cap, and never forward upstream headers or error text.
+
+The strict v1 schema checks every required nullable key, disallows extra keys, enforces UTC millisecond timestamps, date-only IST ranges, numeric bounds and calorie-confirmation consistency. Upstream 401 becomes a private credential-unavailable state and never signs out LifeOS. 429 exposes only bounded Retry-After guidance; network, timeout, unsupported version, invalid payload, source outage and IST date mismatch fail closed. Log no health values, tokens, request bodies or raw source responses. No dependencies, secrets in the app bundle, database tables or new infrastructure are added.
+
+Summary values and the validated FitTrack link live only in authorized React memory. Never persist them in IndexedDB, localStorage, sessionStorage, Cache Storage, service-worker caches, database rows, URLs, analytics or logs. Clear them on sign-out, authorization loss, credential rejection, invalid response, source failure, offline transition or IST mismatch. Abort/discard late responses so they cannot restore cleared state. On shared devices, an unlocked page can still display previously authorized values; lock the device when away. Before release, inspect hosted request/tracing logs for redaction and verify browser storage is empty using synthetic values in authorized staging. Rotate by replacing the digest on all FitTrack instances, then the LifeOS token; revoke by removing both and confirming fail-closed behavior.
+
 ### Operational requirements
 
 - Keep the OAuth audience narrow, allow only required redirects and disable unused providers. Verify the exact Google identity before registering its UUID. See [setup](../README.md#google-oauth-and-owner-registration). Never open access to diagnose login problems.
@@ -76,7 +84,6 @@ LifeOS stores tasks, dated focus selections, activity, habits, goals, journal en
 
 | Category | Minimum safe handling |
 | --- | --- |
-| Health | Read only authorized FitTrack summaries. Keep source ownership and consent visible. Avoid raw health logs, lock-screen detail and diagnostic claims. |
 | Finance | Minimize imported identifiers and statement retention; mask account references. Never collect banking passwords, PINs or OTPs. Restrict exports and avoid external analysis by default. |
 | Journal expansion (future letters, media) | Preserve owner-only access and revision history. Review reveal dates, upload validation, retention and export inclusion before enabling. Keep content excluded from external AI, shared indexes, prompts, push previews and automatic summaries unless specifically authorized. |
 | Email | Require separate Gmail consent. Process the smallest relevant subset, keep provenance and minimize stored bodies. Treat messages and attachments as untrusted; review uncertain actions. |

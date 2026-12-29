@@ -842,10 +842,29 @@ footer p { margin-bottom: 12px; }
   .offer-scroll button { padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
   .offer-scroll svg { display: none; }
 }
-@media (max-width: 449px) {
+.today-health button { width: 100%; text-align: left; justify-content: space-between; padding: 12px 0; }
+.today-health small { margin-top: 4px; font-size: .875rem; }
+.health a, .health-status, .health-status strong { display: flex; align-items: center; gap: 8px; }
+.health a { min-height: 48px; padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+.health a:hover { background: var(--surface); }
+.health-status { flex-wrap: wrap; justify-content: space-between; margin-top: 20px; }
+.health-status small, .health-status p { margin-top: 4px; }
+.health dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.health dt, .health-note { color: var(--secondary); font-size: .8125rem; }
+.health dd, .health strong { color: var(--text); font-weight: 600; }
+.health dd { font-size: 1rem; margin-top: 4px; }
+.health section p { margin-top: 8px; }
+.health-note { margin-top: 24px; }
+@media (min-width: 960px) {
+  .health .daily-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 519px) {
   .shell { grid-template-rows: auto auto auto; padding-block-end: 4px; }
   .module-nav { grid-area: 3 / 1 / 4 / -1; margin-top: 6px; }
-  .module-nav button { flex: 1; flex-direction: row; gap: 6px; font-size: .8125rem; }
+  .module-nav button { flex: 1; }
+}
+@media (min-width: 380px) and (max-width: 519px) {
+  .module-nav button { flex-direction: row; gap: 6px; font-size: .8125rem; }
 }
 @media (max-width: 767px) {
   .shell:has(.goal-nav[aria-pressed="true"]) nav { padding-right: calc(4px + var(--right)); }
