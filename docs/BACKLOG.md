@@ -22,7 +22,7 @@ Open work only. IDs are permanent: retain them in changes and [changelog](CHANGE
 
 ## Shell and daily planning
 
-Phase 1 closed **UI-001** (owner selected Obsidian) and **UI-002** (responsive shell and planner). See [local verification](TESTING.md#phase-1-local-verification) and the [changelog](CHANGELOG.md). The remaining device checks stay under REL-006 and REL-010.
+Phase 1 closed **UI-001** and **UI-002**. The owner approved the final [Midnight Iris](TESTING.md#midnight-iris-local-verification) design. Physical device and hosted checks remain open under REL-006 and REL-010.
 
 | ID | Title | Priority | Module | Status | Description and user value | Dependencies | Acceptance criteria |
 | --- | --- | --- | --- | --- | --- | --- | --- |

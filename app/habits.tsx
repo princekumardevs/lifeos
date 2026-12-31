@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Ellipsis, Plus, Repeat2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Plus, Repeat2, X } from "lucide-react";
+import { displayDate } from "./display-date";
 import { consistency, measured, period, routines, ruleOn, scheduled, status, weekdays,
   type Habit, type HabitLog, type HabitSnapshot, type Outcome, type Rule } from "../lib/habits";
 import { date, shift, zone } from "../lib/tasks";
@@ -14,15 +15,38 @@ export function schedule(rule: Rule) {
   return rule.target ? `${days} · ${rule.target} ${rule.unit}` : days;
 }
 export function describe(h: Habit, day: string, log?: Outcome) {
-  if (day < h.start) return `Starts ${h.start}`;
-  if (h.retired && day >= h.retired) return `Retired ${h.retired}`;
+  if (day < h.start) return `Starts ${displayDate(h.start)}`;
+  if (h.retired && day >= h.retired) return `Retired ${displayDate(h.retired)}`;
   const rule = ruleOn(h, day);
   const text = labels[status(h, day, log)];
   return rule?.target && scheduled(h, day) ? `${text} · ${log?.value ?? "–"} / ${rule.target} ${rule.unit}` : text;
 }
 type Open = (draft: HabitDraft) => void;
-function HabitRow({ h, state, log, open, inspect }: {
-  h: Habit; state: HabitState; log?: HabitLog; open: Open; inspect: () => void;
+function WeekHistory({ h, state, log }: { h?: Habit; state: HabitState; log?: HabitLog }) {
+  const { day, today, history } = state;
+  return <div className="week-cells" role="group" aria-label={h ? `${h.name} weekly history` : "Week dates"}>
+    {period(day, true).map((d, i) => {
+      const current = d === today ? "date" : undefined;
+      if (!h) return <time key={d} dateTime={d} aria-current={current} data-selected={d === day}>
+        {weekdays[i]}<b>{Number(d.slice(-2))}</b>
+      </time>;
+      const past = history?.get(d);
+      const entry = d === day ? log : past?.get(h.id);
+      const result = !scheduled(h, d) ? "rest" : d > today ? "upcoming"
+        : d !== day && !past ? past === null ? "unavailable" : "loading" : status(h, d, entry);
+      const text = result === "loading" ? "Loading" : result === "unavailable" ? "Unavailable"
+        : result === "upcoming" ? "Upcoming" : describe(h, d, entry);
+      const label = `${displayDate(d)}: ${text}`;
+      return <span key={d} role="img" aria-label={`${h.name}, ${label}`} title={label}
+        data-result={result} aria-current={current} data-selected={d === day}>
+        {result === "loading" ? "…" : result === "unavailable" ? "!" : result === "upcoming" ? "·" : symbols[result]}
+      </span>;
+    })}
+  </div>;
+}
+
+function HabitRow({ h, state, log, open, inspect, compact }: {
+  h: Habit; state: HabitState; log?: HabitLog; open: Open; inspect: () => void; compact: boolean;
 }) {
   const { day, saving } = state;
   const done = status(h, day, log) === "done";
@@ -33,22 +57,25 @@ function HabitRow({ h, state, log, open, inspect }: {
     <button className="habit-title" disabled={saving} onClick={inspect} aria-label={`History for ${h.name}`}
       aria-describedby={`habit-result-${h.id}`}>
       {h.name}
-      <span id={`habit-result-${h.id}`}>{describe(h, day, log)}{h.retired && day < h.retired ? ` · Retires ${h.retired}` : ""}</span>
+      <span id={`habit-result-${h.id}`}>{describe(h, day, log)}{h.retired && day < h.retired ? ` · Retires ${displayDate(h.retired)}` : ""}</span>
       {target && canLog && <progress aria-label={`${h.name} progress`} value={Math.min(log?.value ?? 0, target)} max={target} />}
     </button>
-    {canLog && <>
+    {canLog && <div className="log-controls">
       {measured(h.kind) ? <button className="secondary" disabled={saving} onClick={record}
         aria-label={`Log ${h.name}`}>Log</button> : <>
         <button disabled={saving} aria-label={`${done ? "Undo" : h.kind === "avoidance" ? "Kept" : "Complete"} ${h.name}`}
-          aria-pressed={done} className="habit-check" onClick={() => void state.save(logItem(h, day, log, done ? "unlogged" : "done"))}>
-          <Check />{h.kind === "avoidance" && "Kept"}
+          aria-pressed={done} className={compact && h.kind === "boolean" ? "habit-check icon-only" : "habit-check"}
+          onClick={() => void state.save(logItem(h, day, log, done ? "unlogged" : "done"))}>
+          {done || h.kind === "avoidance" ? <Check /> : <Circle />}
+          {(!compact || h.kind === "avoidance") && (done ? "Undo" : h.kind === "avoidance" ? "Kept" : "Complete")}
         </button>
         {h.kind === "avoidance" && <button disabled={saving} aria-label={`Failed ${h.name}`}
           aria-pressed={log?.result === "failed"} className="habit-check"
           onClick={() => void state.save(logItem(h, day, log, "failed"))}><X /></button>}
         <button disabled={saving} className="options" onClick={record} aria-label={`Log options for ${h.name}`}><Ellipsis /></button>
       </>}
-    </>}
+    </div>}
+    {!compact && <WeekHistory h={h} state={state} log={log} />}
   </div>;
 }
 
@@ -66,9 +93,9 @@ function History({ state, data, h, open, pick }: {
   return <section className="habit-history">
     <h2>{h.name}</h2>
     {h.description && <p>{h.description}</p>}
-    <p>{h.routine} · {h.kind} · From {h.start}{h.retired && ` · Retirement ${h.retired}`}</p>
+    <p>{h.routine} · {h.kind} · From {displayDate(h.start)}{h.retired && ` · Retirement ${displayDate(h.retired)}`}</p>
     {current && <p>Current rule: {schedule(current)}</p>}
-    {latest.effective > today && !h.retired && <p>From {latest.effective}: {schedule(latest)}</p>}
+    {latest.effective > today && !h.retired && <p>From {displayDate(latest.effective)}: {schedule(latest)}</p>}
     {!h.retired && <div className="habit-actions">
       <button disabled={saving} className="secondary" onClick={() => open({ mode: "edit", habit: h })}>Edit habit</button>
       <button disabled={saving} onClick={() => open({ mode: "retire", habit: h })}>Retire habit</button>
@@ -80,7 +107,7 @@ function History({ state, data, h, open, pick }: {
         const days = period(day, week);
         const { done, eligible, percent } = consistency(days, today, at);
         return <div key={String(week)}>
-          <dt>{week ? `Week of ${days[0]}` : monthName}</dt>
+          <dt>{week ? `Week of ${displayDate(days[0])}` : monthName}</dt>
           <dd>{percent === null ? "N/A" : `${percent}%`} · {done}/{eligible}</dd>
         </div>;
       })}
@@ -92,9 +119,9 @@ function History({ state, data, h, open, pick }: {
       {month.map((d, i) => {
         const result = at(d);
         const future = d > today;
-        const text = future ? "Upcoming" : describe(h, d, entries.get(d));
+        const text = future && scheduled(h, d) ? "Upcoming" : describe(h, d, entries.get(d));
         return <button key={d} style={!i ? { gridColumnStart: new Date(d).getUTCDay() || 7 } : undefined}
-          data-result={future ? "future" : result} aria-label={`${d}: ${text}`} title={text}
+          data-result={future ? "future" : result} aria-label={`${displayDate(d)}: ${text}`} title={text}
           aria-pressed={day === d} aria-current={d === today ? "date" : undefined}
           disabled={saving || future} onClick={() => pick(d)}>
           {i + 1}<span>{future ? "" : symbols[result]}</span>
@@ -104,7 +131,7 @@ function History({ state, data, h, open, pick }: {
     <div className="heat-key">
       {Object.entries(labels).map(([key, label]) => <span key={key}>{symbols[key as keyof typeof symbols]} {label}</span>)}
     </div>
-    <h3 id="inspected-day" tabIndex={-1}>{day} · IST</h3>
+    <h3 id="inspected-day" tabIndex={-1}>{displayDate(day)} · IST</h3>
     {actual && (!h.retired || day < h.retired) && <p>Rule: {schedule(actual)}</p>}
     <p aria-live="polite">{describe(h, day, entries.get(day))}</p>
     {scheduled(h, day) && <button className="secondary" disabled={saving}
@@ -154,10 +181,10 @@ export function Habits({ state, compact, manage }: {
   const active = compact ? due : all.filter(h => !h.retired || h.retired > day);
   const retired = compact ? [] : all.filter(h => h.retired && h.retired <= day);
   function row(h: Habit) {
-    return <HabitRow key={h.id} h={h} log={logs.get(h.id)} state={state} open={edit}
+    return <HabitRow key={h.id} h={h} log={logs.get(h.id)} state={state} open={edit} compact={compact}
       inspect={() => compact ? manage(h.id) : state.inspect(h.id)} />;
   }
-  return <div className={`habits${compact ? " compact" : ""}`}>
+  return <div className={`habits${compact ? " compact" : ""}`} data-loading={!data && !error}>
     {compact ? <div className="habit-heading">
       <h2><Repeat2 />Habits</h2>
       {data && !!due.length && <p>{count}</p>}
@@ -168,7 +195,7 @@ export function Habits({ state, compact, manage }: {
           <h1>{detail ? "Habit details" : "Habits"}</h1>
           <p className="overview">{!detail && data && !!due.length && `${count} · `}India Standard Time</p>
         </div>
-        <button className="solid add-task" disabled={!data || saving} aria-label="Add habit"
+        <button className="solid" disabled={!data || saving} aria-label="Add habit"
           onClick={() => edit({ mode: "create" })}><Plus /><span>Add habit</span></button>
       </div>
       {detail && <button disabled={saving} onClick={() => state.inspect(null)}><ChevronLeft />All habits</button>}
@@ -196,12 +223,22 @@ export function Habits({ state, compact, manage }: {
     </div>
     {data && (selected ? <History state={state} data={data} h={selected} open={edit} pick={pick} /> : <>
       {!all.length ? <p>No habits yet. {compact ? "Open Manage to add one." : "Use Add habit to start a routine."}</p>
-        : !due.length && <p>No habits scheduled for {day === today ? "today" : day}.</p>}
+        : !due.length && <p>No habits scheduled for {day === today ? "today" : displayDate(day)}.</p>}
+      {!compact && !!all.length && <>
+        <div className="habit-week"><strong>Week of {displayDate(period(day, true)[0])}</strong><WeekHistory state={state} /></div>
+        {state.history && [...state.history.values()].includes(null) && <div role="alert" className="notice">
+          Some history is unavailable.<button disabled={state.readingWeek} onClick={state.retryWeek}>Retry history</button>
+        </div>}
+      </>}
       {routines.map(r => {
         const group = active.filter(h => h.routine === r);
         return !!group.length && <section key={r} aria-label={r}><h2>{r}</h2>{group.map(row)}</section>;
       })}
       {!!retired.length && <section><h2>Retired</h2>{retired.map(row)}</section>}
+      {!compact && !!all.length && <div className="heat-key">
+        {Object.entries(labels).map(([key, label]) => <span key={key}>{symbols[key as keyof typeof symbols]} {label}</span>)}
+        <span>· Upcoming</span><span>! Unavailable</span>
+      </div>}
     </>)}
     {draft && <HabitEditor draft={draft} state={state} close={() => edit()} />}
   </div>;

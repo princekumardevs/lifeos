@@ -1,8 +1,8 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CircleAlert, CircleCheck, CircleUserRound, Inbox, ListChecks, LoaderCircle, Repeat2,
-  ChevronLeft, ChevronRight, LogOut, Monitor, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sun, Star, Target,
+  ChevronLeft, ChevronRight, Ellipsis, LogOut, Monitor, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sun, Star, Target, X,
 } from "lucide-react";
 import { activeFor, clearFilters, dailyPlan, date, inView, ist, matches, monday, shift, views, zone, type Change, type Filters, type Task, type View } from "../lib/tasks";
 import type { Period } from "../lib/reviews";
@@ -13,6 +13,7 @@ import { TaskList } from "./task-list";
 import { TaskFilters } from "./task-filters";
 import { usePlanner } from "./use-planner";
 import { useHabits } from "./use-habits";
+import { displayDate, displayRange } from "./display-date";
 import { Habits } from "./habits";
 import { Goals, TodayGoals } from "./goals";
 import { useGoals } from "./use-goals";
@@ -70,8 +71,9 @@ export default function Planner({ local, notice }: { local: boolean; notice: str
 }
 
 type Destination = View | "Habits" | "Goals" | "Journal" | "Reminders" | "Career" | "Health";
-const destinations = [...views, "Habits"] as const;
-const names = { Today: "Today", Inbox: "Inbox", Upcoming: "Upcoming", All: "All tasks", Habits: "Habits", Goals: "Goals", Journal: "Journal" };
+const personal = ["Goals", "Journal", "Health", "Career"] as const;
+const names = { Today: "Today", Inbox: "Inbox", Upcoming: "Upcoming", All: "All tasks", Habits: "Habits",
+  Goals: "Goals", Journal: "Journal", Career: "Career", Health: "Health" };
 const icons = { Today: Sun, Inbox, Upcoming: CalendarDays, All: ListChecks, Habits: Repeat2, Goals: Target, Journal: BookOpen, Reminders: Bell, Career: BriefcaseBusiness, Health: Activity };
 const empty = {
   Today: "Your day is clear. Add a task or review your inbox.",
@@ -79,6 +81,34 @@ const empty = {
   All: "No active tasks. Add a task to get started.",
   Upcoming: "No plans or deadlines this week. Use + beside a day to plan it.",
 };
+
+function WeekStrip({ today }: { today: string }) {
+  const first = monday(today);
+  return <div className="week-strip" role="group" aria-label="Current week">
+    <strong>{new Date(today).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+    {Array.from("MTWTFSS", (label, i) => {
+      const day = shift(first, i);
+      return <time key={day} dateTime={day} aria-label={displayDate(day)} aria-current={day === today ? "date" : undefined}>
+        {label}<b>{Number(day.slice(-2))}</b>
+      </time>;
+    })}
+  </div>;
+}
+
+function MoreMenu({ children, close }: { children: React.ReactNode; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} className="quick-actions more-menu" aria-labelledby="more-title" onCancel={close}>
+    <div className="editor-head"><h2 id="more-title">More</h2>
+      <button onClick={close} aria-label="Close menu"><X /></button>
+    </div>
+    {children}
+  </dialog>;
+}
 
 function SyncStatus({ state, offline }: { state: SyncState; offline: boolean }) {
   const last = state.syncedAt !== null && new Date(state.syncedAt).toLocaleString("en-IN", {
@@ -109,6 +139,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   const [goalId, setGoalId] = useState<string | null>(null);
   const [careerId, setCareerId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [more, setMore] = useState(false);
   const [draft, edit] = useState<Task | null>(null);
   const [weekStart, setWeekStart] = useState<string | null>(null);
   const [review, setReview] = useState<string | null>(null);
@@ -122,7 +153,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   const health = useHealth(local, !signingOut && (view === "Health" || (view === "Today" && !review)) ? view : null,
     today, offline, loseAccess);
   const taskView = view === "Today" || view === "Inbox" || view === "Upcoming" || view === "All";
-  const habits = useHabits(local, today, view === "Habits" || showGoals, loseAccess);
+  const habits = useHabits(local, today, view === "Habits" || showGoals, view === "Habits", loseAccess);
   const goals = useGoals(local, today, showGoals, loseAccess);
   const journal = useJournalWorkspace(local, today, view === "Journal", loseAccess);
   const refreshTasks = useCallback(() => controllerRef.current?.refresh(), [controllerRef]);
@@ -158,13 +189,11 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   }, [data.active, taskView, view, today, filter, clock, week, weekly]);
   const completed = current ? data.completed : [];
   const count = view === "Today" ? plan?.open : rows.length;
-  const counts = useMemo(() => ({
+  const counts: Partial<Record<Destination, number>> = useMemo(() => ({
     Today: review ? undefined : plan?.open,
     Inbox: data.active.filter((t) => inView(t, "Inbox", today)).length,
     Upcoming: data.active.filter((t) => inView(t, "Upcoming", today)).length,
     All: data.active.length,
-    Habits: undefined,
-    Journal: undefined,
   }), [data.active, today, plan, review]);
 
   const open = useCallback((item: Task | null) => {
@@ -189,6 +218,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
     void controllerRef.current?.select(day ? { day } : {});
   }
   function select(next: Destination) {
+    setMore(false);
     setGoalId(null);
     setCareerId(null);
     if (view === next && !review && next !== "Journal") return;
@@ -233,6 +263,28 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
   const moduleSaving = saving || habits.saving || goals.saving || career.saving || journal.state.saving || signingOut || reminderBusy;
   const collapse = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const EmptyIcon = icons[view];
+  const isToday = view === "Today" && !review;
+  const capture = () => add(view === "Today" ? today : view === "Upcoming" ? weekStart ?? today : null);
+  function destination(key: keyof typeof names) {
+    const Icon = icons[key];
+    const name = names[key];
+    return <button key={key} aria-pressed={key === view} title={name} disabled={moduleSaving} onClick={() => select(key)}>
+      <Icon /><span>{name}</span>
+      {counts[key] !== undefined && <span className="nav-count" aria-hidden="true">{counts[key]}</span>}
+    </button>;
+  }
+  const accountActions = <>
+    {install}
+    <button type="button" disabled={moduleSaving} onClick={event => {
+      event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+      select("Reminders");
+    }}><Bell />Reminders</button>
+    <button type="button" disabled={moduleSaving} onClick={event => {
+      event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+      setMore(false);
+      void signOut();
+    }}><LogOut />{signingOut ? "Signing out…" : "Sign out"}</button>
+  </>;
   return (
     <div className="workspace" data-collapsed={collapsed}>
       <a href="#tasks" className="skip">Skip to main content</a>
@@ -245,28 +297,35 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
         </div>
-        <nav aria-label="Workspace views">
-          {destinations.map((key) => {
-            const Icon = icons[key];
-            return (
-              <button key={key} aria-pressed={key === view} title={names[key]} disabled={moduleSaving}
-                onClick={() => select(key)}>
-                <Icon /><span>{names[key]}</span>
-                <span className="nav-count" aria-hidden="true">{counts[key]}</span>
-              </button>
-            );
-          })}
+        <nav className="sidebar" aria-label="Workspace views">
+          <p>Planner</p>
+          {views.map(destination)}
+          <p>Personal</p>
+          {destination("Habits")}
+          {personal.map(destination)}
         </nav>
-        <div className="module-nav" role="group" aria-label="More modules">
-          <button className="goal-nav" aria-pressed={view === "Goals"} title="Goals" disabled={moduleSaving}
-            onClick={() => select("Goals")}><Target /><span>Goals</span></button>
-          <button className="goal-nav" aria-pressed={view === "Journal"} title="Journal" disabled={moduleSaving}
-            onClick={() => select("Journal")}><BookOpen /><span>Journal</span></button>
-          <button className="goal-nav" aria-pressed={view === "Career"} title="Career" disabled={moduleSaving}
-            onClick={() => select("Career")}><BriefcaseBusiness /><span>Career</span></button>
-          <button className="goal-nav" aria-pressed={view === "Health"} title="Health" disabled={moduleSaving}
-            onClick={() => select("Health")}><Activity /><span>Health</span></button>
-        </div>
+        <nav className="dock" aria-label="Quick access">
+          {destination("Today")}
+          <button disabled={moduleSaving} aria-pressed={taskView && view !== "Today"} onClick={() => select("All")}>
+            <ListChecks />Tasks
+          </button>
+          <button className="solid add-task" disabled={moduleSaving} aria-label="Add task" onClick={capture}><Plus /></button>
+          {destination("Habits")}
+          <button aria-haspopup="dialog" aria-pressed={!taskView && view !== "Habits"} onClick={() => setMore(true)}>
+            <Ellipsis />More
+          </button>
+        </nav>
+        {more && <MoreMenu close={() => setMore(false)}>
+          <div className="module-nav">
+            {destination("Inbox")}{destination("Upcoming")}
+            {personal.map(destination)}
+          </div>
+          <div className="system-actions">
+            <button disabled={refreshing} onClick={() => { setMore(false); refresh(); }}><RefreshCw />Refresh</button>
+            <ThemeSwitch />
+            {!local && accountActions}
+          </div>
+        </MoreMenu>}
         <div className="sync">
           <SyncStatus state={state} offline={offline} />
           <button aria-label="Refresh" title="Refresh" disabled={refreshing} onClick={refresh}>
@@ -283,18 +342,7 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
             <button popoverTarget="owner-menu" aria-label="Owner account" title="Owner account">
               <CircleUserRound /><span>Owner account</span>
             </button>
-            <form popover="auto" id="owner-menu" method="post" action="/auth" onSubmit={event => {
-              event.preventDefault();
-              event.currentTarget.hidePopover();
-              void signOut();
-            }}>
-              {install}
-              <button type="button" disabled={moduleSaving} onClick={event => {
-                event.currentTarget.form?.hidePopover();
-                select("Reminders");
-              }}><Bell />Reminders</button>
-              <button name="logout" disabled={moduleSaving}><LogOut />{signingOut ? "Signing out…" : "Sign out"}</button>
-            </form>
+            <div popover="auto" id="owner-menu">{accountActions}</div>
           </div>
         )}
       </header>
@@ -303,19 +351,24 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
         {offline && <div role="status" className="notice">Offline. Data may be out of date. Saves won’t be queued.</div>}
         {!local && <UpdateNotice blocked={offline || moduleSaving || reminderDirty || !!draft || state.save !== "idle" ||
           !!habits.saveError || !!goals.saveError || !!career.saveError || !!journal.state.saveError} />}
-        {taskView && <div className="page-head">
+        {taskView && <div className={view === "Today" ? "page-head day-head" : "page-head"}>
           <div>
             <h1>{review ? "Daily review" : names[view]}</h1>
             <p className="overview">
-              <span><CalendarDays />{view === "Upcoming" ? `${week} – ${shift(week, 6)} · IST` : review ? `${review} · IST` : clock.toLocaleDateString("en-IN", {
-                timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric",
-              })}</span>
-              {count !== undefined && <span>{count} open {count === 1 ? "task" : "tasks"}</span>}
+              <span><CalendarDays />{view === "Upcoming" ? `${displayRange(week, shift(week, 6))} · IST` : review ? `${displayDate(review)} · IST`
+                : `${clock.toLocaleDateString("en-GB", { timeZone: zone, weekday: "long" })}, ${displayDate(today)}`}</span>
+              {count !== undefined && !isToday && <span>{count} open {count === 1 ? "task" : "tasks"}</span>}
             </p>
           </div>
-          <button className="solid add-task" disabled={saving} aria-label="Add task"
-            onClick={() => add(view === "Today" ? today : view === "Upcoming" ? weekStart ?? today : null)}>
-            <Plus /><span>Add task</span>
+          {isToday && plan && <div className="day-progress">
+            {plan.total > 0 && <svg viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="11" />
+              <circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray={`${100 * plan.done / plan.total} 100`} />
+            </svg>}
+            <span>{plan.total > 0 && `${plan.done} of ${plan.total} done today · `}{plan.open} open</span>
+          </div>}
+          <button className="solid desktop-capture" disabled={saving} onClick={capture}>
+            <Plus />Add task
           </button>
         </div>}
         {state.error && <div role="alert" className="notice">
@@ -326,9 +379,13 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
           {state.save === "failed" && <button onClick={() => void controllerRef.current?.retry()}>Retry save</button>}
           <button onClick={() => controllerRef.current?.dismiss()}>Dismiss</button>
         </div>}
-        {taskView && <>
+        {taskView && view !== "Today" && <div className="task-tabs" role="group" aria-label="Task views">
+          {destination("All")}{destination("Inbox")}{destination("Upcoming")}
+        </div>}
+        {taskView && <div className={isToday ? "day-layout" : undefined}>
+        <div className="task-flow">
         {view === "Today" && (review ? <>
-          <div className="toolbar">
+          <div className="toolbar review-tools">
             <label>Review date<input type="date" max={today} value={review} disabled={saving} onChange={e => {
               const day = e.target.value;
               if (date.safeParse(day).success && day <= today) reviewDay(day);
@@ -336,13 +393,10 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
             <button className="secondary" disabled={saving} onClick={() => reviewDay(null)}>Back to Today</button>
           </div>
           <p>Recorded completions and work still open now, using current plans and deadlines. Earlier records may be incomplete.</p>
-        </> : <div className="toolbar">
+        </> : <div className="toolbar day-tools">
           <div>
-            {daily && plan && <>
-              <div className="focus-summary"><Star />{daily.focus.ids.length} of 3 focus tasks</div>
-              {plan.total > 0 && <p>{plan.done} of {plan.total} done today · {plan.open} open</p>}
-            </>}
-            {!daily?.focus.ids.length && <p>Use a task’s ••• menu to choose focus.</p>}
+            {daily && plan && <div className="focus-summary"><Star />Focus · {daily.focus.ids.length} of 3 selected</div>}
+            {!daily?.focus.ids.length && <p>Choose from a task’s ••• menu.</p>}
           </div>
           <button className="secondary" disabled={saving || habits.saving} onClick={() => reviewDay(today)}>Daily review</button>
         </div>)}
@@ -376,20 +430,21 @@ function Workspace({ local, clock, state, controller: controllerRef, data, insta
         {current && data.next && (view === "All" || view === "Inbox") &&
           <button className="secondary more" disabled={state.phase !== "ready"}
             onClick={() => void controllerRef.current?.more()}>Load older completed tasks</button>}
-        </>}
-        {(view === "Habits" || (view === "Today" && !review)) &&
-          <Habits state={habits} compact={view === "Today"} manage={id => {
-            select("Habits");
-            habits.inspect(id);
-          }} />}
-        {view === "Today" && !review && <TodayGoals state={goals} disabled={saving || habits.saving}
+        {isToday && <TodayGoals state={goals} disabled={saving || habits.saving}
           open={id => { select("Goals"); setGoalId(id); }} />}
-        {view === "Today" && !review && <TodayCareer state={career} actions={careerActions} clock={clock} open={openCareer} disabled={moduleSaving} />}
-        {view === "Today" && !review && <TodayHealth state={health} disabled={moduleSaving} open={() => select("Health")} />}
+        {isToday && <TodayCareer state={career} actions={careerActions} clock={clock} open={openCareer} disabled={moduleSaving} />}
+        </div>
+        {isToday && <aside aria-label="Daily overview">
+          <WeekStrip today={today} />
+          <Habits state={habits} compact manage={id => { select("Habits"); habits.inspect(id); }} />
+          <TodayHealth state={health} disabled={moduleSaving} open={() => select("Health")} />
+          <TodayJournal disabled={moduleSaving} open={openJournal} />
+        </aside>}
+        </div>}
+        {view === "Habits" && <Habits state={habits} compact={false} manage={habits.inspect} />}
         {view === "Health" && <Health state={health} today={today} />}
         {view === "Career" && <Career state={career} clock={clock} selected={careerId} select={setCareerId}
           tasks={sourceTasks} openTask={open} />}
-        {view === "Today" && !review && <TodayJournal disabled={moduleSaving} open={openJournal} />}
         {view === "Goals" && <Goals state={goals} selected={goalId} select={setGoalId} sources={{
           tasks: sourceTasks, habits, openTask: open,
           more: data.next && state.phase === "ready" ? () => void controllerRef.current?.more() : undefined,

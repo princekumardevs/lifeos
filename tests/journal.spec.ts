@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const origin = "http://127.0.0.1:3127";
@@ -13,7 +14,7 @@ test.beforeEach(async ({ context, request, page }) => {
   await page.clock.setFixedTime(clock);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await expect(button(page, "Add journal entry")).toBeEnabled();
 });
 
@@ -71,7 +72,8 @@ test("private entries, revisions, search, archive, timeline, export and paging",
 
   await expect(page.getByRole("heading", { name: "Journal entry" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Choose a quieter morning" })).toBeVisible();
-  await expect(page.locator(".journal-entry")).toContainText("2026-12-20");
+  await expect(page.locator(".journal-entry time")).toHaveText("20 Dec 2026");
+  await expect(page.locator(".journal-entry time")).toHaveAttribute("datetime", "2026-12-20");
   await expect(page.locator(".journal-entry")).toContainText("Decision");
   await expect(page.locator(".journal-entry")).toContainText("Calm");
   await expect(page.locator(".journal-entry")).toContainText("On timeline");
@@ -98,6 +100,7 @@ test("private entries, revisions, search, archive, timeline, export and paging",
   await expect(page.locator(".journal-row")).toContainText("Choose a slower morning");
   await expect(page.locator(".journal-row")).not.toContainText("Revised private reflection");
 
+  await page.getByText("Search and filters", { exact: true }).press("Enter");
   await page.getByLabel("Search entries").fill("ocean");
   await button(page, "Apply filters").click();
   await expect(page.locator(".journal-row")).toHaveCount(1);
@@ -108,6 +111,7 @@ test("private entries, revisions, search, archive, timeline, export and paging",
   await button(page, "Reset filters").click();
   await expect(page.locator(".journal-row")).toHaveCount(1);
 
+  await page.getByText("Search and filters", { exact: true }).click();
   await page.getByLabel("Entry type").selectOption("Lesson");
   await button(page, "Apply filters").click();
   await expect(page.locator(".journal-row")).toHaveCount(0);
@@ -119,6 +123,7 @@ test("private entries, revisions, search, archive, timeline, export and paging",
   await expect(button(page, "Restore entry")).toBeVisible();
   await button(page, "← Back to journal").click();
   await expect(page.locator(".journal-row")).toHaveCount(0);
+  await page.getByText("Search and filters", { exact: true }).click();
   await page.getByLabel("Archived only").check();
   await button(page, "Apply filters").click();
   await expect(page.locator(".journal-row")).toHaveCount(1);
@@ -193,7 +198,7 @@ test("private entries, revisions, search, archive, timeline, export and paging",
     db.close();
   });
   await page.reload();
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await expect(button(page, "Add journal entry")).toBeEnabled();
   await expect(page.locator(".journal-row")).toHaveCount(20);
   await button(page, "Load older journal entries").click();
@@ -212,7 +217,7 @@ async function addTask(page: Page, title: string, complete = false) {
 }
 
 test("preview keeps an archived early completion in the review for its IST day", async ({ page }) => {
-  await button(page, "Goals").click();
+  await navigate(page, "Goals");
   await button(page, "Add goal").click();
   await page.getByLabel("Goal name").fill("Early start");
   await page.getByLabel("Measure by").selectOption("milestone");
@@ -225,7 +230,7 @@ test("preview keeps an archived early completion in the review for its IST day",
   await expect(button(page, "Reopen Draft")).toBeVisible();
   await button(page, "Archive Draft").click();
   await expect(page.getByText(/Archived milestones \(1\)/)).toBeVisible();
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await button(page, "Reviews").click();
   await page.getByLabel("Review period").selectOption("Day");
   await expect(page.getByText("Milestone: Draft", { exact: true })).toBeVisible();
@@ -236,7 +241,7 @@ test("preview keeps an archived early completion in the review for its IST day",
 test("morning and evening prompts, live and frozen evidence, refresh and period alignment", async ({ page }) => {
   test.setTimeout(120000);
   await addTask(page, "Finish review", true);
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await button(page, "Reviews").click();
   await expect(page.getByRole("heading", { name: "Morning reflection" })).toBeVisible();
   await expect(page.getByText(/stores no task, habit or goal metrics/)).toBeVisible();
@@ -283,7 +288,7 @@ test("morning and evening prompts, live and frozen evidence, refresh and period 
   await inspect(page, "review-saved");
 
   await addTask(page, "Second win", true);
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await button(page, "Reviews").click();
   await page.getByLabel("Review period").selectOption("Day");
   saved = page.getByRole("region", { name: "Saved evidence · version 1" });
@@ -364,7 +369,7 @@ test("keyboard, save failure, stale refresh and competing edits retain the draft
   await button(page, "← Back to journal").click();
   await expect(page.locator(".journal-row")).toHaveCount(1);
   await failJournalOpen(page);
-  await button(page, "Refresh").click();
+  await navigate(page, "Refresh");
   await expect(page.getByRole("alert").filter({ hasText: "Couldn’t refresh journal" })).toBeVisible();
   await expect(page.getByText(/May be out of date · Last journal sync/)).toBeVisible();
   await button(page, "Retry journal").click();
@@ -375,7 +380,7 @@ test("keyboard, save failure, stale refresh and competing edits retain the draft
   await other.clock.setFixedTime(clock);
   await other.emulateMedia({ reducedMotion: "reduce" });
   await other.goto("/");
-  await button(other, "Journal").click();
+  await navigate(other, "Journal");
   await expect(button(other, "Add journal entry")).toBeEnabled();
   await expect(other.locator(".journal-row")).toHaveCount(1);
   for (const p of [page, other]) {

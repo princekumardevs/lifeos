@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { defaultReminderSettings, type ReminderSnapshot } from "../lib/reminders";
+import { navigate, openMoreForMeasurement, switchTheme } from "./navigation";
 
 const origin = "http://127.0.0.1:3128";
 const directory = process.env.LIFEOS_SCREENSHOTS;
@@ -59,7 +60,7 @@ test("manifest, launch identity, icon dimensions and worker headers", async ({ p
   const data = await manifest.json();
   expect(data).toMatchObject({
     name: "LifeOS", short_name: "LifeOS", id: "/", start_url: "/", scope: "/", display: "standalone",
-    orientation: "any", background_color: "#090909", theme_color: "#090909",
+    orientation: "any", background_color: "#11131d", theme_color: "#11131d",
   });
   expect(data.icons.map(({ sizes, purpose }: { sizes: string; purpose: string }) => [sizes, purpose]))
     .toEqual([["192x192", "any"], ["512x512", "any"], ["512x512", "maskable"]]);
@@ -88,7 +89,7 @@ test("controlled navigation uses a generic offline screen, no private caches, th
     await caches.open("unrelated");
     await fetch("/auth/callback", { redirect: "manual", credentials: "include" });
   });
-  await button(page, "Journal").click();
+  await navigate(page, "Journal");
   await button(page, "Add journal entry").click();
   await page.getByLabel("Entry", { exact: true }).fill("Synthetic private entry");
   await context.setOffline(true);
@@ -141,11 +142,11 @@ test("unconfirmed logout warns; confirmed local sign-out clears both tabs includ
   await button(other, "Add task").click();
   await other.getByLabel("Task", { exact: true }).fill("Private draft");
   await page.route("**/auth", route => route.abort(), { times: 1 });
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   await button(page, "Sign out").click();
   await expect(page.getByText(/Sign-out could not be confirmed/)).toBeVisible();
   await expect(other.getByRole("dialog")).toBeVisible();
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   const confirmation = page.waitForResponse(origin + "/auth");
   await button(page, "Sign out").click();
   expect((await confirmation).status()).toBe(204);
@@ -233,7 +234,7 @@ test("failed registration offers retry and install needs an explicit gesture", a
   await cloud(page);
   await button(page, "Retry update").click();
   await controlled(page);
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   await page.evaluate(() => {
     const offer = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
       prompt: async () => {
@@ -247,7 +248,7 @@ test("failed registration offers retry and install needs an explicit gesture", a
   await button(page, "Install LifeOS").press("Enter");
   await expect(page).toHaveTitle("Prompt invoked");
   await button(page, "How to install").click();
-  await expect(page.getByText(/In Chrome, use the install icon/)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "More" }).getByText(/In Chrome, use the install icon/)).toBeVisible();
   await capture(page, "install");
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(button(page, "How to install")).toHaveCount(0);
@@ -261,23 +262,35 @@ test("standalone simulation hides installation and preserves keyboard, themes an
   await cloud(page);
   for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 950 : 844 });
-    const account = button(page, "Owner account");
+    const account = button(page, width < 768 ? "More" : "Owner account");
     await account.press("Enter");
     await expect(button(page, "Sign out")).toBeVisible();
     await expect(page.locator("#owner-menu button")).toHaveCount(2);
+    if (width < 768) await expect(page.locator(".system-actions button")).toHaveCount(4);
     await page.keyboard.press("Escape");
     await expect(account).toBeFocused();
     for (const theme of ["dark", "light"]) {
       expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBe(width);
-      for (const control of await page.locator("nav button,.goal-nav,.sync button,.account > button,.add-task").all()) {
-        const box = (await control.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(width < 768 ? 48 : 40);
+      async function checkTargets(selector: string, count: number) {
+        const controls = page.locator(selector);
+        await expect(controls).toHaveCount(count);
+        for (const control of await controls.all()) {
+          await expect(control).toBeVisible();
+          const box = (await control.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(width < 768 ? 48 : 40);
+        }
       }
-      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", theme === "dark" ? "#090909" : "#ffffff");
+      if (width < 768) {
+        await checkTargets(".dock button", 5);
+        await openMoreForMeasurement(page);
+        await checkTargets(".module-nav button,.system-actions button", 10);
+        await page.keyboard.press("Escape");
+      } else await checkTargets(".sidebar button,.sync button,.account > button,.desktop-capture", 12);
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", theme === "dark" ? "#11131d" : "#f7f6fb");
       await capture(page, `${width}-${theme}`);
-      await page.locator(".theme-switch").click();
+      await switchTheme(page);
     }
   }
 });
@@ -337,7 +350,7 @@ async function reminderPage(page: Page, permission: "default" | "denied" | "unsu
     if (body.testDevice) changes.tests++;
     return route.fulfill({ json: snapshot });
   });
-  await button(page, "Owner account").press("Enter");
+  await button(page, "More").press("Enter");
   await button(page, "Reminders").press("Enter");
   await expect(page.getByRole("switch", { name: "Enable reminders" })).toBeEnabled();
   return { snapshot, changes };
@@ -384,7 +397,7 @@ test("reminder preferences, conflict recovery, permission gesture, two devices a
           await page.screenshot({ path: `${directory}/devices-${width}-${theme}.png`, animations: "disabled" });
         }
       }
-      await page.locator(".theme-switch").click();
+      await switchTheme(page);
     }
   }
   await button(page, "Remove").first().click();
@@ -417,11 +430,11 @@ test("only confirmed logout unsubscribes the current reminder device", async ({ 
     ids.push(new URLSearchParams(route.request().postData()!).get("device"));
     return route.fulfill({ status: ids.length === 1 ? 503 : 204 });
   });
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   await button(page, "Sign out").click();
   await expect(page.getByText(/Sign-out could not be confirmed/)).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.removed)).toBeUndefined();
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   await button(page, "Sign out").click();
   await expect(page.getByText("Sign in to LifeOS")).toBeVisible();
   expect(ids).toEqual([snapshot.devices[1].id, snapshot.devices[1].id]);

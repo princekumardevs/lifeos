@@ -3,6 +3,7 @@ import { amounts, careerItem, checkStates, fields, kinds, letterStates, offerSta
   stages, statuses, suggestions, type Application, type Recruitment, type Requirement } from "../lib/career";
 import type { Task } from "../lib/tasks";
 import { EditorConnection } from "./pwa";
+import { displayDate } from "./display-date";
 import type { CareerState } from "./use-career";
 
 export type CareerDraft =
@@ -79,7 +80,7 @@ function ActivityFields({ draft }: { draft: Extract<CareerDraft, { mode: "activi
       <option value="">No link</option>
       <option value="new">Create a task</option>
       {draft.tasks.map(t => <option key={t.id} value={t.id}>{t.title}{t.done ? " · Done" : ""}
-        {t.cutoff ? ` · ${t.cutoff} ${t.deadline ?? ""}` : ""}</option>)}
+        {t.cutoff ? ` · ${displayDate(t.cutoff)} ${t.deadline ?? ""}` : ""}</option>)}
     </select></label>
     {task === "new" && <label>Task title<input name="title" required maxLength={120} /></label>}
     {(task || x?.task_id) && <p>Career manages the linked deadline. Use an open task with no deadline or the same confirmed deadline. Changing status, archiving or unlinking clears that deadline. Plans and completion stay independent. Existing task reminder settings apply.</p>}

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 test.beforeEach(async ({ context, request }) => {
   const response = await request.get("/api/tasks");
   expect(response.status()).toBe(503);
@@ -16,11 +17,17 @@ test("local capture and reload", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
   await page.getByLabel("Toggle Test planner").click();
+  await expect(page.locator(".completed summary")).toBeVisible();
+  await expect(page.getByLabel("Toggle Test planner")).toBeHidden();
+  await page.locator(".completed summary").press("Enter");
   await expect(page.getByLabel("Toggle Test planner")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.reload();
+  await expect(page.locator(".completed summary")).toBeVisible();
+  await expect(page.getByLabel("Toggle Test planner")).toBeHidden();
+  await page.locator(".completed summary").click();
   await expect(page.getByLabel("Toggle Test planner")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -76,11 +83,11 @@ test("two tabs keep the winning edit and preserve the conflicting draft", async 
   await page.getByRole("button", { name: /Add task/ }).click();
   await page.getByLabel("Task", { exact: true }).fill("Original");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: /^Original / }).click();
+  await button(page, "Original").click();
   await page.getByLabel("Task", { exact: true }).fill("My draft");
   const other = await context.newPage();
   await other.goto("/");
-  await other.getByRole("button", { name: /^Original / }).click();
+  await button(other, "Original").click();
   await other.getByLabel("Task", { exact: true }).fill("Other edit");
   await other.getByRole("button", { name: "Save" }).click();
   await expect(other.getByLabel("Toggle Other edit")).toBeVisible();
@@ -110,7 +117,7 @@ test("previous preview tasks survive upgrade and completed history loads in page
     db.onsuccess = () => { db.result.close(); resolve(); };
   }));
   await page.goto("/");
-  await page.getByRole("button", { name: "All tasks", exact: true }).click();
+  await button(page, "Tasks").click();
   await expect(page.getByLabel("Toggle Record 0", { exact: true })).toBeVisible();
   const history = page.getByRole("region", { name: "Completed" }).getByRole("article");
   await expect(history).toHaveCount(30);
@@ -119,7 +126,7 @@ test("previous preview tasks survive upgrade and completed history loads in page
   await expect(page.getByRole("button", { name: "Load older completed tasks" })).toHaveCount(0);
   const last = await history.last().locator(".task-title").innerText();
   await page.reload();
-  await page.getByRole("button", { name: "All tasks", exact: true }).click();
+  await button(page, "Tasks").click();
   await expect(history).toHaveCount(30);
   await page.getByRole("searchbox").fill(last);
   await page.getByRole("searchbox").press("Enter");
@@ -146,6 +153,7 @@ async function capture(page: Page, title: string, details: Record<string, string
 test("enhanced capture, focus, quick actions, history, weekly navigation and review across IST midnight", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-31T08:00:00Z"));
   await page.goto("/");
+  await button(page, "Tasks").click();
   await button(page, "Inbox").click();
   await capture(page, "Book train", { Priority: "urgent", Category: "Travel", Description: "Window seat",
     "Deadline date": "2027-01-01", "Deadline time": "10:00" });
@@ -153,7 +161,7 @@ test("enhanced capture, focus, quick actions, history, weekly navigation and rev
   await menu.press("Enter");
   await button(page, "Add to today's focus").click();
   await button(page, "Today").click();
-  await expect(page.getByText("1 of 3 focus tasks")).toBeVisible();
+  await expect(page.getByText("Focus · 1 of 3 selected")).toBeVisible();
   await expect(page.locator("article")).toContainText("Inbox");
   await page.reload();
   await page.locator(".entry").click();
@@ -166,28 +174,31 @@ test("enhanced capture, focus, quick actions, history, weekly navigation and rev
   await menu.click();
   await button(page, "Tomorrow").click();
   await expect(page.locator("article")).toContainText("08:45");
+  await button(page, "Tasks").click();
   await button(page, "Upcoming").click();
   await expect(page.locator("article")).toHaveCount(1);
   await expect(page.locator("article")).toContainText("Due 1 Jan 2027, 10:00");
   await menu.click();
   await page.getByRole("button", { name: /Next Monday/ }).click();
   await button(page, "Next week").click();
-  await expect(page.getByText(/2027-01-04 – 2027-01-10/)).toBeVisible();
+  await expect(page.getByText(/4 Jan – 10 Jan 2027/)).toBeVisible();
   await expect(page.locator("article")).toContainText("08:45");
   await menu.click();
   await page.getByLabel("Another date").fill("2027-01-06");
   await button(page, "Move").click();
-  await expect(page.locator("article")).toContainText("6 Jan 2027");
+  await expect(page.locator("#agenda-2027-01-06 article")).toContainText("08:45");
+  await expect(page.locator("#agenda-2027-01-06 h2")).toContainText("6 Jan 2027");
   await menu.click();
   await button(page, "Remove plan · return to Inbox").click();
   await button(page, "Previous week").click();
   await expect(page.locator("article")).toContainText("Inbox");
-  await button(page, "Add task for 2027-01-02").click();
+  await button(page, "Add task for 2 Jan 2027").click();
   await expect(page.getByLabel("Plan date")).toHaveValue("2027-01-02");
   await button(page, "Cancel").click();
   await button(page, "Today").click();
   await button(page, "Toggle Book train").click();
   await expect(page.getByText(/1 of 1 done/)).toBeVisible();
+  await page.locator(".completed summary").click();
   await expect(page.locator("article")).toContainText("Focus");
   await button(page, "Toggle Book train").click();
   await expect(page.getByText(/0 of 1 done/)).toBeVisible();
@@ -201,7 +212,7 @@ test("enhanced capture, focus, quick actions, history, weekly navigation and rev
   await button(page, "Cancel").click();
   await page.clock.setFixedTime(new Date("2026-12-31T18:30:01Z"));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByText("0 of 3 focus tasks")).toBeVisible();
+  await expect(page.getByText("Focus · 0 of 3 selected")).toBeVisible();
   await button(page, "Daily review").click();
   await page.getByLabel("Review date").fill("2026-12-31");
   await expect(page.locator(".evidence")).toContainText("Reopened");
@@ -210,7 +221,7 @@ test("enhanced capture, focus, quick actions, history, weekly navigation and rev
 
 test("focus removal and combined text and metadata filters with reset", async ({ page }) => {
   await page.goto("/");
-  await button(page, "Inbox").click();
+  await navigate(page, "Inbox");
   await capture(page, "Outline", { Priority: "high", Category: "Custom", Description: "Research notes" });
   await capture(page, "Other");
   await button(page, "Actions for Outline").click();
@@ -240,16 +251,16 @@ test("two tabs cannot take the last focus slot together", async ({ page, context
     await button(page, `Actions for ${title}`).click();
     await button(page, "Add to today's focus").click();
   }
-  await expect(page.getByText("2 of 3 focus tasks")).toBeVisible();
+  await expect(page.getByText("Focus · 2 of 3 selected")).toBeVisible();
   const other = await context.newPage();
   await other.goto("/");
-  await expect(other.getByText("2 of 3 focus tasks")).toBeVisible();
+  await expect(other.getByText("Focus · 2 of 3 selected")).toBeVisible();
   await button(page, "Actions for Three").click();
   await button(other, "Actions for Four").click();
   await Promise.all([page, other].map(tab => button(tab, "Add to today's focus").click()));
   for (const tab of [page, other]) {
-    await expect(tab.getByText("3 of 3 focus tasks")).toBeVisible();
-    await expect(tab.locator(".attributes strong")).toHaveCount(3);
+    await expect(tab.getByText("Focus · 3 of 3 selected")).toBeVisible();
+    await expect(tab.getByRole("region", { name: "Today's focus" }).getByRole("article")).toHaveCount(3);
   }
   const conflicts = await Promise.all([page, other].map(tab => tab.getByText(/Focus has changed/).count()));
   expect(conflicts[0] + conflicts[1]).toBe(1);
@@ -284,9 +295,19 @@ test("theme persists and collapsed navigation stays usable across screen sizes",
   await inbox.press("Enter");
   await expect(inbox).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/No unplanned tasks/)).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 844 });
+  await html.evaluate(el => { el.style.fontSize = "200%"; });
+  const upcoming = button(page, "Upcoming").getByText("Upcoming");
+  await expect(upcoming).toBeVisible();
+  expect(await upcoming.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true);
+  expect(await html.evaluate(el => el.scrollWidth)).toBe(768);
+  await html.evaluate(el => { el.style.fontSize = ""; });
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(inbox.getByText("Inbox")).toBeVisible();
+  await button(page, "More").press("Enter");
   await page.getByRole("button", { name: /switch to dark mode/i }).click();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "More")).toBeFocused();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(page.getByLabel("Plan date")).toHaveValue("");
@@ -314,6 +335,8 @@ test("keyboard capture validates in the sheet, protects edits and restores focus
   await title.fill("Draft");
   await editor.getByLabel("Deadline time").fill("12:00");
   await page.setViewportSize({ width: 360, height: 340 });
+  const head = editor.locator(".editor-head");
+  expect(await head.evaluate(el => el.clientHeight >= el.scrollHeight)).toBe(true);
   const save = editor.getByRole("button", { name: "Save" });
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
@@ -343,7 +366,7 @@ test("a failed refresh keeps the previous task and announces stale data until re
       throw new Error("Storage temporarily unavailable");
     };
   });
-  await page.getByRole("button", { name: "Refresh" }).click();
+  await navigate(page, "Refresh");
   await expect(page.getByRole("status")).toContainText("May be out of date");
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toContainText("Unable to refresh");
@@ -370,10 +393,18 @@ test("planning screens reflow across phone, tablet and desktop widths", async ({
       if (name === "all" || name === "inbox")
         expect((await button(page, "Filters").boundingBox())?.height).toBeLessThanOrEqual(48);
       if (width < 768) {
-        for (const target of await page.locator("nav button,.add-task,article button").all()) {
+        await expect(page.locator(".dock button")).toHaveCount(5);
+        const completed = page.locator("details.completed summary");
+        if (name === "today") await completed.click();
+        const controls = page.locator(".dock button,.task-tabs button,section article button,details[open] article button");
+        for (const target of await controls.all()) {
           const box = await target.boundingBox();
           expect(box?.width).toBeGreaterThanOrEqual(48);
           expect(box?.height).toBeGreaterThanOrEqual(48);
+        }
+        if (name === "today") {
+          await completed.click();
+          await page.evaluate(() => window.scrollTo(0, 0));
         }
       }
       if (directory) await page.screenshot({ path: `${directory}/${width}-${name}.png`, animations: "disabled" });
@@ -395,8 +426,16 @@ test("planning screens reflow across phone, tablet and desktop widths", async ({
   await capture(page, "Send project brief", { "Deadline date": "2026-12-31", Priority: "high", Category: "Projects" });
   await capture(page, "Pick up library books", { Category: "Personal" });
   await capture(page, "Compare return tickets");
+  await expect(page.locator("article .plan")).toHaveCount(0);
   await inspect("inbox");
   await button(page, "Today").click();
+  const focused = page.locator(".entry").filter({ hasText: "Review interview notes" });
+  await expect(focused).toContainText("high priority");
+  await expect(focused).not.toContainText("Focus");
+  await expect(page.locator(".entry").filter({ hasText: "Walk by the lake" }).locator(".plan")).toHaveText("17:30");
+  const missed = page.locator(".entry").filter({ hasText: "Send revised estimate" });
+  await expect(missed).toContainText("Missed plan · 29 Dec");
+  await expect(missed).toContainText("Overdue · today, 10:00");
   await inspect("today");
   await button(page, "Daily review").click();
   await inspect("review");

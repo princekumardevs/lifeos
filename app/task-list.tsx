@@ -2,14 +2,12 @@ import { memo, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, CalendarX2, Check, CircleCheck, Clock3, Ellipsis, Flag, Inbox, ListChecks, Plus, Star, X, type LucideIcon } from "lucide-react";
 import { agenda, dailyPlan, date, ist, late, missed, nextMonday, reschedule, shift, type Change, type Snapshot, type Task, type View } from "../lib/tasks";
 import { eventTime } from "./task-editor";
+import { displayDate } from "./display-date";
 import { ActionRow } from "./career";
 import type { CareerAction } from "../lib/career";
 
-const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 function dateLabel(date: string, today: string, time: string | null) {
-  const year = date.slice(0, 4);
-  const day = date === today ? "today" : shortDate.format(new Date(date)) +
-    (year === today.slice(0, 4) ? "" : " " + year);
+  const day = date === today ? "today" : displayDate(date, today);
   return time ? `${day}, ${time}` : day;
 }
 
@@ -21,14 +19,17 @@ type RowActions = {
 };
 
 // Most rows do not change on the planner's 15-second clock tick.
-const TaskRow = memo(function TaskRow({ item, today, overdue, view, saving, edit, save, actions, focused }: RowActions & {
+const TaskRow = memo(function TaskRow({ item, today, overdue, view, saving, edit, save, actions, focused, planDay }: RowActions & {
   item: Task;
   today: string;
   overdue: boolean;
   focused: boolean;
+  planDay?: string;
   view: View;
 }) {
   const missedPlan = missed(item, today);
+  const impliedPlan = !!planDay && item.planned === planDay && !missedPlan;
+  const showPlan = impliedPlan ? !!item.time : !!item.planned || view !== "Inbox";
   const PlanIcon = item.time ? Clock3 : item.planned ? CalendarDays : Inbox;
   return (
     <article>
@@ -44,12 +45,13 @@ const TaskRow = memo(function TaskRow({ item, today, overdue, view, saving, edit
           {item.priority && item.priority !== "none" && <span data-priority={item.priority}>{item.priority} priority</span>}
           {item.category && <span>{item.category}</span>}
         </span>}
-        {(item.planned || view !== "Inbox" || item.cutoff) && <span className="plan">
+        {showPlan && <span className="plan">
           <PlanIcon />
           <span>
             {missedPlan && <strong>Missed plan · </strong>}
-            {item.planned && !missedPlan && "Planned "}
-            {item.planned ? dateLabel(item.planned, today, item.time) : "Inbox"}
+            {impliedPlan ? item.time : item.planned ? <>
+              {!missedPlan && "Planned "}{dateLabel(item.planned, today, item.time)}
+            </> : "Inbox"}
           </span>
         </span>}
         {item.cutoff && <span className={overdue ? "deadline overdue" : "deadline"}>
@@ -91,7 +93,7 @@ export function TaskList({ view, clock, rows, completed, daily, plan, week, revi
       <section aria-label={label} key={day ?? label} className={day ? "agenda" : undefined}
         id={day && `agenda-${day}`} tabIndex={day ? -1 : undefined}>
         <h2><Icon />{label}<span>{items.length + events.length}</span>
-          {day && <button aria-label={`Add task for ${day}`} disabled={actions.saving} onClick={() => add(day)}><Plus /></button>}
+          {day && <button aria-label={`Add task for ${displayDate(day)}`} disabled={actions.saving} onClick={() => add(day)}><Plus /></button>}
         </h2>
         {entries.map((item) => "key" in item ?
           <ActionRow key={item.key} action={item} open={openCareer} clock={clock} disabled={actions.saving} />
@@ -100,7 +102,8 @@ export function TaskList({ view, clock, rows, completed, daily, plan, week, revi
           <button key={item.id} className="deadline-link deadline" disabled={actions.saving} onClick={() => actions.edit(item)}>
             <Flag />{late(item, clock) ? "Overdue" : "Deadline"} {item.deadline} · {item.title}
           </button> : <TaskRow key={item.id} item={item} view={view}
-          today={today} overdue={late(item, clock)} focused={daily?.focus.ids.includes(item.id) ?? false}
+          planDay={items === plan?.scheduled ? daily?.day : day}
+          today={today} overdue={late(item, clock)} focused={items !== plan?.selected && !!daily?.focus.ids.includes(item.id)}
           actions={setMenu} {...actions} />)}
       </section>
     );
@@ -110,7 +113,7 @@ export function TaskList({ view, clock, rows, completed, daily, plan, week, revi
       {view === "Upcoming" ? agenda(rows, week).map(({ day, tasks }) => {
         const weekday = day === today ? "Today" : day === shift(today, 1) ? "Tomorrow"
           : new Date(day).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
-        return group(`${weekday} · ${shortDate.format(new Date(day))}`, CalendarDays, tasks, day);
+        return group(`${weekday} · ${displayDate(day, today)}`, CalendarDays, tasks, day);
       }) : view === "Today" ? plan && daily && <>
         {review && <section aria-label="Recorded completions">
           <h2><CircleCheck />Completed on this day<span>{daily.finished.length}</span></h2>
@@ -125,7 +128,12 @@ export function TaskList({ view, clock, rows, completed, daily, plan, week, revi
         {group(review ? "Still open · focus" : "Today's focus", Star, plan.selected)}
         {group(review ? "Still open · scheduled" : "Scheduled today", CalendarDays, plan.scheduled)}
         {group("Missed plans", CalendarX2, plan.missedPlans)}
-        {!review && group("Completed today", CircleCheck, daily.finished.filter(e => e.item.done).map(e => e.item))}
+        {!review && plan.done > 0 && <details className="completed" key={today}>
+          <summary><CircleCheck />Completed today <span>{plan.done}</span></summary>
+          {daily.finished.filter(e => e.item.done).map(({ item }) =>
+            <TaskRow key={item.id} item={item} view={view} today={today} overdue={false}
+              focused={daily.focus.ids.includes(item.id)} actions={setMenu} {...actions} />)}
+        </details>}
       </> : <>
         {view === "Inbox" ? group("Unplanned", Inbox, rows) : group("Active", ListChecks, rows)}
         {group("Completed", CircleCheck, completed)}
@@ -163,7 +171,7 @@ function TaskActions({ item, today, daily, close, edit, save, saving }: Omit<Row
       <p>Reschedule plan · IST</p>
       <button onClick={() => move(today)}>Today</button>
       <button onClick={() => move(shift(today, 1))}>Tomorrow</button>
-      <button onClick={() => move(nextMonday(today))}>Next Monday · {shortDate.format(new Date(nextMonday(today)))}</button>
+      <button onClick={() => move(nextMonday(today))}>Next Monday · {displayDate(nextMonday(today), today)}</button>
       <form onSubmit={e => {
         e.preventDefault();
         const value = date.safeParse(new FormData(e.currentTarget).get("day"));

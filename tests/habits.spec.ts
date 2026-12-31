@@ -51,18 +51,27 @@ async function inspect(page: Page, name: string) {
   const contrast = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     const luminance = (token: string) => {
-      const value = style.getPropertyValue(token).trim().slice(1);
-      // Obsidian uses grayscale hex tokens, so one channel gives relative luminance.
-      const channel = parseInt(value.length === 3 ? value[0].repeat(2) : value.slice(0,2), 16) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      const hex = style.getPropertyValue(token).trim().slice(1);
+      const value = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex;
+      return [.2126, .7152, .0722].reduce((sum, weight, i) => {
+        const c = parseInt(value.slice(i * 2, i * 2 + 2), 16) / 255;
+        return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+      }, 0);
     };
     const ratio = (a: string, b: string) => {
       const x = luminance(a), y = luminance(b);
       return (Math.max(x,y) + .05) / (Math.min(x,y) + .05);
     };
-    return Math.min(ratio("--text","--background"), ratio("--secondary","--selected"), ratio("--action","--on-action"));
+    const surfaces = ["--bg", "--surface", "--sidebar", "--elevated"];
+    return {
+      text: Math.min(ratio("--selected-text","--selected"), ratio("--secondary","--selected"),
+        ratio("--accent","--on-accent"), ...surfaces.flatMap(bg =>
+          ["--text","--secondary","--accent","--success","--warning","--info","--danger"].map(fg => ratio(fg, bg)))),
+      controls: Math.min(...surfaces.map(bg => ratio("--control", bg))),
+    };
   });
-  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.text).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.controls).toBeGreaterThanOrEqual(3);
   await expect(page.locator(".habits button").first()).toHaveCSS("transition-duration","0s");
   for (const width of [360,390,768,1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 950 : 844 });
@@ -140,7 +149,10 @@ test("routines, numeric and duration progress, Today, effective changes, heatmap
   await create(page,"Avoid late coffee","avoidance","Evening");
   await button(page,"Failed Avoid late coffee").click();
   await expect(button(page,"History for Avoid late coffee")).toContainText("Unsuccessful");
+  await expect(button(page,"Failed Avoid late coffee")).toHaveAttribute("aria-pressed","true");
   await button(page,"Kept Avoid late coffee").click();
+  await expect(button(page,"Undo Avoid late coffee")).toHaveAttribute("aria-pressed","true");
+  await expect(button(page,"Failed Avoid late coffee")).toHaveAttribute("aria-pressed","false");
   await button(page,"Log Stretch").click();
   await page.getByLabel("Achieved").fill("5");
   await button(page,"Save").click();
@@ -156,7 +168,7 @@ test("routines, numeric and duration progress, Today, effective changes, heatmap
   await button(page,"Sun").click();
   await inspect(page,"edit");
   await button(page,"Save").click();
-  await expect(page.getByText(/From 2026-12-08:/)).toContainText("20 pages");
+  await expect(page.getByText(/From 8 Dec 2026:/)).toContainText("20 pages");
   await button(page,"All habits").click();
   await inspect(page,"routines");
   await button(page,"Today").click();
@@ -176,14 +188,18 @@ test("routines, numeric and duration progress, Today, effective changes, heatmap
   await day(page,"2026-12-10");
   await button(page,"Log Read a book").click();
   await button(page,"Unsuccessful").click();
+  await expect(page.getByRole("group", { name: "Read a book weekly history" }).locator("[data-result]"))
+    .toHaveText(["✓", "◐", "↷", "×", "·", "·", "–"]);
+  await expect(page.getByRole("img", { name: /Read a book, 8 Dec 2026: Partial/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Read a book, 10 Dec 2026: Unsuccessful/ })).toHaveAttribute("aria-current", "date");
   await day(page,"2026-12-17");
   await button(page,"History for Read a book").click();
-  await expect(page.getByRole("button",{ name:/2026-12-13: Rest/ })).toBeVisible();
-  await expect(page.getByRole("button",{ name:/2026-12-08: Partial/ })).toBeVisible();
+  await expect(page.getByRole("button",{ name:/13 Dec 2026: Rest/ })).toBeVisible();
+  await expect(page.getByRole("button",{ name:/8 Dec 2026: Partial/ })).toBeVisible();
   await inspect(page,"details");
   await inspect(page,"heatmap");
-  await page.getByRole("button",{ name:/2026-12-07: Completed/ }).click();
-  await expect(page.getByRole("heading",{name:"2026-12-07 · IST"})).toBeFocused();
+  await page.getByRole("button",{ name:/^7 Dec 2026: Completed/ }).click();
+  await expect(page.getByRole("heading",{name:"7 Dec 2026 · IST"})).toBeFocused();
   await button(page,"Correct log").click();
   await page.getByLabel("Achieved").fill("7");
   await button(page,"Save").click();
@@ -194,11 +210,11 @@ test("routines, numeric and duration progress, Today, effective changes, heatmap
   await button(page,"Jump to today").click();
   await button(page,"Retire habit").click();
   await page.getByRole("dialog").getByRole("button",{name:"Retire habit"}).click();
-  await expect(page.getByText(/Retirement 2026-12-18/)).toBeVisible();
+  await expect(page.getByText(/Retirement 18 Dec 2026/)).toBeVisible();
   await button(page,"All habits").click();
   await day(page,"2026-12-18");
   await expect(page.getByRole("heading",{name:"Retired"})).toBeVisible();
   await expect(button(page,"Log Read a book")).toHaveCount(0);
   await button(page,"History for Read a book").click();
-  await expect(page.getByRole("button",{ name:/2026-12-07: Partial/ })).toBeVisible();
+  await expect(page.getByRole("button",{ name:/^7 Dec 2026: Partial/ })).toBeVisible();
 });

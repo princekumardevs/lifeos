@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 
 const button = (page: Page, name: string) => page.getByRole("button",{ name, exact:true });
 const origin = "http://127.0.0.1:3127";
@@ -12,7 +13,7 @@ test.beforeEach(async ({ context, request, page }) => {
   await page.clock.setFixedTime(clock);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
-  await button(page,"Goals").click();
+  await navigate(page, "Goals");
   await expect(button(page,"Add goal")).toBeEnabled();
 });
 
@@ -101,8 +102,23 @@ test("numeric evidence, corrections, locked fields, range review, board years, a
   await save(page);
   await button(page,"← Back to goals").click();
   await inspect(page,"overview");
+  const toggle = page.getByRole("button", { name: /Search and filters/ });
+  await expect(toggle).toBeHidden();
+  await expect(page.getByLabel("Search goals")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Search goals")).toBeHidden();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Search goals")).toBeFocused();
   await page.getByLabel("Search goals").fill("neighbourhood");
+  await toggle.press("Space");
+  await expect(toggle).toContainText("Applied");
+  await expect(page.getByLabel("Search goals")).toBeHidden();
   await expect(page.locator(".goal-card")).toHaveCount(1);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await expect(page.getByLabel("Search goals")).toHaveValue("neighbourhood");
   await button(page,"Vision board").click();
   await button(page,"Add vision statement").click();
   await page.getByLabel("Vision statement").fill("See more of the place I call home.");
@@ -121,7 +137,7 @@ test("numeric evidence, corrections, locked fields, range review, board years, a
   await button(page,"Archive goal").click();
   await expect(button(page,"Restore goal")).toBeVisible();
   await page.reload();
-  await button(page,"Goals").click();
+  await navigate(page, "Goals");
   await page.getByRole("combobox",{name:"Status"}).selectOption("Archived");
   await page.locator(".goal-card").click();
   await button(page,"Restore goal").click();
@@ -139,7 +155,7 @@ test("milestone transitions, order, Today, linked task and habit open from detai
   await button(page,"Add habit").click();
   await page.getByLabel("Habit name").fill("Practice speaking");
   await save(page);
-  await button(page,"Goals").click();
+  await navigate(page, "Goals");
   await create(page,"Give a talk");
   await expect(page.getByText(/Progress unavailable/)).toBeVisible();
   for (const name of ["Outline the talk","Schedule rehearsal"]) {
@@ -186,13 +202,13 @@ test("milestone transitions, order, Today, linked task and habit open from detai
   await page.locator(".goal-source").click();
   await button(page,"Retire habit").click();
   await page.getByRole("dialog").getByRole("button",{name:"Retire habit"}).click();
-  await expect(page.getByText(/Retirement 2028-03-01/)).toBeVisible();
+  await expect(page.getByText(/Retirement 1 Mar 2028/)).toBeVisible();
   await page.clock.setFixedTime(new Date("2028-03-01T08:00:00Z"));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByLabel("Habit date")).toHaveValue("2028-03-01");
-  await button(page,"Goals").click();
+  await navigate(page, "Goals");
   await page.locator(".goal-card").click();
-  await expect(page.locator(".goal-source")).toContainText("Retired 2028-03-01");
+  await expect(page.locator(".goal-source")).toContainText("Retired 1 Mar 2028");
   await button(page,"Unlink Practice speaking").click();
   await expect(page.locator(".goal-source")).toHaveCount(0);
 });
@@ -210,7 +226,7 @@ test("keyboard, save failure, stale results and competing edits retain the draft
   await button(page,"Retry save").click();
   await expect(page.getByRole("heading",{name:"Second draft"})).toBeVisible();
   await fail(page);
-  await button(page,"Refresh").click();
+  await navigate(page, "Refresh");
   await expect(page.getByText(/Last goal sync/)).toBeVisible();
   await inspect(page,"stale");
   await button(page,"Retry goals").click();
@@ -218,7 +234,7 @@ test("keyboard, save failure, stale results and competing edits retain the draft
   const other=await context.newPage();
   await other.clock.setFixedTime(clock);
   await other.goto("/");
-  await button(other,"Goals").click();
+  await navigate(other, "Goals");
   await other.locator(".goal-card").click();
   for(const p of [page,other]){
     await button(p,"Edit goal").click();
