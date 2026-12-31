@@ -5,6 +5,7 @@ import {
 import { labels, prompts, range, type Period } from "../lib/reviews";
 import type { JournalState } from "./use-journal";
 import { EditorConnection } from "./pwa";
+import { displayRange } from "./display-date";
 
 export type JournalDraft =
   | { mode: "entry"; row?: EntryRow }
@@ -163,7 +164,7 @@ export function JournalEditor({ draft, today, state, close }: {
               defaultChecked={row?.timeline ?? false} /><span>Show on personal timeline</span></label>
             {row && <p>Date and type stay fixed after saving. Each edit keeps the previous version.</p>}
           </> : <>
-            <p>{range(draft.day, draft.period).join(" – ")} · IST</p>
+            <p>{displayRange(...range(draft.day, draft.period))} · IST</p>
             {draft.period === "Morning"
               ? <p>Morning reflection keeps three private prompts and does not capture metrics.</p>
               : <p>{row ? "Saving keeps the stored evidence snapshot. Use Refresh evidence from the review to capture fresh metrics."

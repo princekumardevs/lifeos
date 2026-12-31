@@ -4,6 +4,15 @@ Entries follow project phases and available Git evidence. Phase labels describe 
 
 ## Unreleased
 
+### Midnight Iris — Refined Balanced · design approved, release pending
+
+- Replaced the Obsidian presentation across the workspace, editors, account, installation and recovery. Added a labelled tablet rail, grouped desktop sidebar and a phone dock with Tasks, central capture and More.
+- Today pairs active work with week context and supporting modules. Expand **Completed today** to reopen a task. Inbox and All tasks retain paged history.
+- Added schedule-aware weekly habit symbols. **Retry history** requests only the unavailable dates. Desktop Today reserves space while the first habit read is pending to reduce movement of Health and Journal.
+- Updated Goals and Vision, Journal dates and search disclosure, Career events and Health metric layout. No new dependencies, migrations, API contracts or stored private data. [Verification and acceptance](TESTING.md#midnight-iris-local-verification).
+- Compacted phone Today and Daily review, labelled focus selections and removed repeated task labels where the section supplies the context. Phone Goals now folds search and filters together. Calendar dates use short month names, habit controls distinguish unlogged and completed work, and Health separates the plan, recorded state and measurements.
+- Moving within a loaded habit week fetches the selected date and reuses successful dates from that week. Explicit refresh still rechecks all applicable dates.
+
 ### Phase 9B.1 — Health recovery · local
 
 - FIT-001: **Retry Health** becomes available when FitTrack’s `Retry-After` period ends, including after leaving and returning or reconnecting during the wait. Expiry sends no request and restores no health values.

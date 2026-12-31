@@ -13,6 +13,7 @@ import { date, shift } from "../lib/tasks";
 import { JournalEditor, savedItem, type JournalDraft } from "./journal-editor";
 import { JournalFeedback } from "./journal-feedback";
 import { formatStamp, type JournalState } from "./use-journal";
+import { displayDate, displayRange } from "./display-date";
 import {
   anyDayFrom, anyDayTo, type EntryFilter, type ExportOptions, type JournalWorkspace,
 } from "./use-journal-workspace";
@@ -58,8 +59,12 @@ function EntryList({ data, before, timeline, open, onMore, onNewest, empty }: {
     </div>}
     {!!rows.length && <div className={timeline ? "journal-list timeline-list" : "journal-list"}>
       {rows.map(row => <button key={row.id} className="journal-row" onClick={() => open(row.id)}>
+        <time dateTime={row.day} aria-label={displayDate(row.day)}>
+          <b>{Number(row.day.slice(-2))}</b>
+          {new Date(row.day).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}
+        </time>
         <span className="journal-meta">
-          <time dateTime={row.day}>{row.day}</time><span>{row.kind}</span>
+          <span>{row.kind}</span>
           {row.mood && <span>{row.mood}</span>}
           {row.archived && <span>Archived</span>}
           {timeline && row.timeline && <span>Timeline</span>}
@@ -109,13 +114,9 @@ function EntriesPanel({ data, state, control, openEntry, openDraft }: {
     control.resetFilters();
   }
   return <>
-    <div className="toolbar">
-      <button className="secondary" disabled={state.saving} onClick={() => {
-        reset();
-        control.openTab("timeline");
-      }}><CalendarDays />Personal timeline</button>
-    </div>
-    <form className="journal-filters" role="search" onSubmit={submit} onReset={e => { e.preventDefault(); reset(); }}>
+    <details className="journal-tools" open={filtered}>
+      <summary>Search and filters{filtered && " · Applied"}</summary>
+      <form className="journal-filters" role="search" onSubmit={submit} onReset={e => { e.preventDefault(); reset(); }}>
       <fieldset disabled={state.saving}>
         <label className="journal-search"><span>Search entries</span>
           <span className="journal-search-field"><Search />
@@ -141,7 +142,8 @@ function EntriesPanel({ data, state, control, openEntry, openDraft }: {
           <button className="secondary">Apply filters</button>
         </div>
       </fieldset>
-    </form>
+      </form>
+    </details>
     <EntryList data={data} before={!!control.entryBefore} timeline={false}
       empty={filtered ? "No entries match these filters. Try a wider date range or another search."
         : "No journal entries yet. Write a private entry when you are ready; a blank page needs no mood."}
@@ -150,6 +152,10 @@ function EntriesPanel({ data, state, control, openEntry, openDraft }: {
       <button className="secondary" disabled={state.saving} onClick={() => openDraft({ mode: "entry" })}>
         <Plus />Write a private entry
       </button>
+      <button disabled={state.saving} onClick={() => {
+        reset();
+        control.openTab("timeline");
+      }}><CalendarDays />Personal timeline</button>
     </div>
   </>;
 }
@@ -172,7 +178,7 @@ function EntryDetail({ data, state, control, openDraft }: {
     <button className="secondary" onClick={back}>{backLabel}</button>
     <article className="journal-entry">
       <div className="journal-meta">
-        <time dateTime={row.day}>{row.day}</time><span>{row.kind}</span>
+        <time dateTime={row.day}>{displayDate(row.day)}</time><span>{row.kind}</span>
         {row.mood && <span>{row.mood}</span>}
         {row.archived && <span>Archived</span>}
         {row.timeline && <span>On timeline</span>}
@@ -218,7 +224,7 @@ function EvidenceView({ title, snapshot }: { title: string; snapshot: Summary })
       <h2>{title}</h2>
       <p><Clock />{formatStamp(snapshot.captured)} IST</p>
     </div>
-    <p className="evidence-range">Period {snapshot.start} – {snapshot.end} · IST</p>
+    <p className="evidence-range">Period {displayRange(snapshot.start, snapshot.end)} · IST</p>
     <dl className="journal-stats">
       <div><dt>Distinct completed tasks</dt><dd>{snapshot.tasks.distinct}</dd></div>
       <div><dt>Task completions</dt><dd>{snapshot.tasks.completions}</dd></div>
@@ -242,10 +248,10 @@ function EvidenceView({ title, snapshot }: { title: string; snapshot: Summary })
           <div><strong>{g.name}</strong>{g.next && <span>Next milestone: {g.next}</span>}</div>
           {g.unit && <small>Measured in {g.unit}</small>}
           {!!g.points.length && <ul>{g.points.map((p, index) => <li key={`${p.day}-${index}`}>
-            <time dateTime={p.day}>{p.day}</time><span>{p.value} {g.unit}</span>
+            <time dateTime={p.day}>{displayDate(p.day)}</time><span>{p.value} {g.unit}</span>
           </li>)}</ul>}
           {!!g.milestones.length && <ul>{g.milestones.map((m, index) => <li key={`${m.day}-${m.name}-${index}`}>
-            <time dateTime={m.day}>{m.day}</time><span>Milestone: {m.name}</span>
+            <time dateTime={m.day}>{displayDate(m.day)}</time><span>Milestone: {m.name}</span>
           </li>)}</ul>}
           {!g.points.length && !g.milestones.length && <small>No recorded points or completed milestones in this period.</small>}
         </li>)}
@@ -286,7 +292,7 @@ function ReviewPanel({ data, state, control, openDraft }: {
         <button className="secondary" disabled={!canMoveNext} onClick={() => control.moveReview(1)}>Next period</button>
       </div>
     </div>
-    <p className="review-range">{start} – {end} · IST</p>
+    <p className="review-range">{displayRange(start, end)} · IST</p>
     {old && <p role="status" className="notice">
       Viewing saved revision {row.version} of {latest}. Earlier revisions are read-only.
     </p>}
@@ -419,7 +425,7 @@ export function Journal({ state, control, today }: {
   const subtitle = control.entryId ? "Private entry · IST dates"
     : control.tab === "entries" ? "Private entries and reflections · IST dates"
     : control.tab === "timeline" ? "Selected personal milestones, newest first"
-    : control.tab === "review" ? `${range(control.reviewDay, control.period).join(" – ")} · IST`
+    : control.tab === "review" ? `${displayRange(...range(control.reviewDay, control.period))} · IST`
     : "Choose exactly what leaves your journal";
   function openDraft(draft?: JournalDraft) {
     state.dismiss();

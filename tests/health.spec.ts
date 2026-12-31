@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Summary } from "../lib/fittrack";
+import { navigate } from "./navigation";
 
 const cloud = "http://127.0.0.1:3128";
 const day = "2026-12-29", at = `${day}T13:00:00.000Z`;
@@ -61,7 +62,7 @@ test("preview remains disconnected throughout navigation and refresh", async ({ 
   await page.goto("/");
   await button(page, "Open Health").click();
   await expect(page.getByText(/disconnected in local preview/)).toBeVisible();
-  await button(page, "Refresh").click();
+  await navigate(page, "Refresh");
   await button(page, "Today").click();
   await expect(page.locator(".today-health")).toContainText("Not configured");
   expect(requests).toEqual([]);
@@ -77,7 +78,7 @@ test("slow Health coalesces navigation and refresh without blocking Today; indep
   await expect.poll(() => api.calls).toBe(1);
   await expect(button(page, "Add task")).toBeEnabled();
   await expect(page.getByText(/No habits yet/)).toBeVisible();
-  await button(page, "Refresh").click();
+  await navigate(page, "Refresh");
   await button(page, "Open Health").click();
   await expect(page.locator(".health-status")).toContainText("Loading");
   release();
@@ -88,13 +89,13 @@ test("slow Health coalesces navigation and refresh without blocking Today; indep
   await expect(page.getByText("Rest · Recovery day")).toBeVisible();
   api.failTasks = true;
   await button(page, "Today").click();
-  await button(page, "Refresh").click();
+  await navigate(page, "Refresh");
   await expect(page.getByText(/May be out of date/)).toBeVisible();
   await expect(button(page, "Open Health")).toContainText("Completed · 0 steps · 7.5 h sleep");
   api.failTasks = false;
   await button(page, "Daily review").click();
   await expect(page.locator(".today-health")).toHaveCount(0);
-  await button(page, "Health").click();
+  await navigate(page, "Health");
   await expect(page.getByText("Rest · Recovery day")).toBeVisible();
   api.status = 401;
   await button(page, "Refresh Health").click();
@@ -109,16 +110,16 @@ for (const scenario of ["navigate away and return", "disconnect and reconnect", 
     await expect(button(page, "Open Health")).toContainText("Recovery day");
     await page.clock.pauseAt(new Date(Date.parse(at) + 60000));
     api.status = 429;
-    await button(page, "Health").click();
+    await navigate(page, "Health");
     await page.clock.runFor(1);
     const status = page.locator(".health-status");
     await expect(status).toContainText("limiting requests");
     await expect(page.getByText(/Recovery day/)).toHaveCount(0);
     api.status = 200;
     if (scenario === "navigate away and return") {
-      await button(page, "Goals").click();
+      await navigate(page, "Goals");
       await expect(status).toHaveCount(0);
-      await button(page, "Health").click();
+      await navigate(page, "Health");
     } else if (scenario === "disconnect and reconnect") {
       await context.setOffline(true);
       await expect(status).toContainText("Reconnect to refresh Health");
@@ -126,7 +127,7 @@ for (const scenario of ["navigate away and return", "disconnect and reconnect", 
     }
     await expect(status).toContainText("limiting requests");
     await page.clock.runFor(29998);
-    await button(page, "Refresh").click();
+    await navigate(page, "Refresh");
     await expect(button(page, "Retry Health")).toHaveCount(0);
     expect(api.calls).toBe(2);
     await page.clock.runFor(2);
@@ -161,7 +162,7 @@ test("client timeout while consuming JSON is distinct from malformed JSON", asyn
       return response;
     };
   });
-  await button(page, "Health").click();
+  await navigate(page, "Health");
   await expect(page.locator(".health-status")).toContainText("too long to respond");
   await expect(page.getByText(/Recovery day/)).toHaveCount(0);
   await page.route("**/api/fittrack", route => route.fulfill({ contentType: "application/json", body: "{" }), { times: 1 });
@@ -176,7 +177,7 @@ test("midnight invalidates prior day; explicit retry verifies new date and incom
   const api = await mock(page);
   await page.goto(cloud);
   await expect(button(page, "Open Health")).toContainText("Recovery day");
-  await button(page, "Health").click();
+  await navigate(page, "Health");
   await expect(button(page, "Refresh Health")).toBeEnabled();
   const time = `${day}T18:30:00.000Z`;
   await page.clock.setFixedTime(new Date(time));
@@ -209,9 +210,9 @@ test("a pending response that ignores cancellation cannot restore private data a
   await expect(button(page, "Open Health")).toContainText("Recovery day");
   let release!: () => void;
   api.hold = new Promise(resolve => { release = resolve; });
-  await button(page, "Health").click();
+  await navigate(page, "Health");
   await expect.poll(() => api.calls).toBe(2);
-  await button(page, "Owner account").click();
+  await button(page, "More").click();
   await button(page, "Sign out").click();
   await expect(page.getByRole("heading", { name: "Sign in to LifeOS" })).toBeVisible();
   await page.evaluate(() => window.addEventListener("late-health", () => document.body.dataset.late = "yes"));
@@ -234,7 +235,8 @@ for (const theme of ["dark", "light"]) test(`Health states, keyboard and respons
         nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
       expect(overflow, `${name} ${width}`).toEqual([]);
       if (width < 768) {
-        for (const box of await page.locator("nav button,.module-nav button").evaluateAll(
+        await expect(page.locator(".dock button")).toHaveCount(5);
+        for (const box of await page.locator(".dock button").evaluateAll(
           nodes => nodes.map(el => el.getBoundingClientRect().toJSON()))) {
           expect(box.width).toBeGreaterThanOrEqual(48);
           expect(box.height).toBeGreaterThanOrEqual(48);
@@ -248,6 +250,7 @@ for (const theme of ["dark", "light"]) test(`Health states, keyboard and respons
   let release!: () => void;
   api.hold = new Promise(resolve => { release = resolve; });
   await page.goto(cloud);
+  await button(page, "More").press("Enter");
   await button(page, "Health").press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(page.locator(".health-status")).toContainText("Loading");
@@ -258,7 +261,10 @@ for (const theme of ["dark", "light"]) test(`Health states, keyboard and respons
   await expect(page.locator(".health dl").nth(1).locator("dd")).toHaveText(["3", "2"]);
   await expect(page.locator(".daily-metrics dd")).toHaveText(["0", "7.5 h", "0 kcal", "Not recorded"]);
   await expect(page.getByText(/Confirmed complete/)).toBeVisible();
-  await expect(page.getByText(/Measured 2026-12-27/)).toBeVisible();
+  await expect(page.getByText(/Measured 27 Dec 2026/)).toBeVisible();
+  await expect(page.locator(".workout dt")).toHaveText(["Scheduled", "Recorded state"]);
+  await expect(page.locator(".workout dd")).toHaveText(["Rest · Recovery day", "Completed"]);
+  await expect(page.locator(".daily-metrics [data-missing=true]")).toHaveText("Not recorded");
   await expect(page.getByRole("link", { name: "Open FitTrack" })).toHaveAttribute("href", "https://fit.invalid");
   await inspect("connected");
   await button(page, "Today").click();

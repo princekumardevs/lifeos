@@ -5,6 +5,7 @@ import { actualOffer, amounts, applicationName, confirmedActions, fields, outsta
 import { ist, late, type Task } from "../lib/tasks";
 import { CareerEditor, type CareerDraft } from "./career-editor";
 import { eventTime } from "./task-editor";
+import { displayDate } from "./display-date";
 import type { CareerState } from "./use-career";
 
 type Open = (id: string) => void;
@@ -24,7 +25,7 @@ export function CareerFeedback({ state }: { state: CareerState }) {
 }
 
 function when(x: Pick<Recruitment, "day" | "time">) {
-  return x.day ? x.day + (x.time ? ` · ${x.time} IST` : "") : "Date unknown";
+  return x.day ? displayDate(x.day) + (x.time ? ` · ${x.time} IST` : "") : "Date unknown";
 }
 export function ActionRow({ action, open, clock, disabled }: {
   action: CareerAction; open: Open; clock: Date; disabled?: boolean;
@@ -48,11 +49,14 @@ export function TodayCareer({ state, clock, open, disabled, actions }: {
   </section>;
 }
 
-function ApplicationRow({ app, open, note }: { app: Application; open: Open; note?: string }) {
+function ApplicationRow({ app, open, note, clock }: { app: Application; open: Open; note?: string; clock?: Date }) {
   const next = confirmedActions([app])[0];
+  const past = next && clock && late({ cutoff: next.day, deadline: next.time, done: false }, clock);
   return <button className="evidence career-row" onClick={() => open(app.id)}>
-    <span>{applicationName(app)}<small>{[app.stage, app.profile.channel, app.profile.applied].filter(Boolean).join(" · ")}</small></span>
-    <small>{note ?? (next && <>{next.title} · <time>{when(next)}</time></>)}</small><ChevronRight />
+    <span>{applicationName(app)}<small><strong>{app.stage}</strong>
+      {app.profile.channel && ` · ${app.profile.channel}`}{app.profile.applied && ` · ${displayDate(app.profile.applied)}`}</small></span>
+    <small>{note ?? (next && <>{next.title}<time className={past ? "overdue" : undefined}>
+      {past ? "Past due" : "Next"} · {when(next)}</time></>)}</small><ChevronRight />
   </button>;
 }
 
@@ -97,7 +101,7 @@ function Onboarding({ apps, open }: { apps: Application[]; open: Open }) {
   if (!rows.length) return <p className="empty">Add requirements or onboarding activities to an application.</p>;
   return rows.map(a => <section key={a.id}>
     <ApplicationRow app={a} open={open} note={count(a.checks.filter(outstanding).length, "open requirement")} />
-    {a.checks.map(c => <p className="career-message" key={c.id}>{c.name} · {c.status}{c.due && ` · ${c.due}`}</p>)}
+    {a.checks.map(c => <p className="career-message" key={c.id}>{c.name} · {c.status}{c.due && ` · ${displayDate(c.due)}`}</p>)}
     {a.activities.filter(x => ["Background verification","Training","Joining","Onboarding","Document submission"].includes(x.kind))
       .map(x => <p className="career-message" key={x.id}>{x.kind} · {x.status} · {when(x)}</p>)}
   </section>);
@@ -122,7 +126,7 @@ function Details({ app, state, edit, tasks, openTask }: {
     <details className="career-info"><summary>Application details & stage history</summary>
       <dl>{Object.entries(fields).map(([k,label]) => {
         const value = profile[k as keyof typeof profile];
-        return value && <div key={k}><dt>{label}</dt><dd>{value}</dd></div>;
+        return value && <div key={k}><dt>{label}</dt><dd>{k === "applied" ? displayDate(value) : value}</dd></div>;
       })}</dl>
       <h3>Stage history</h3>
       <ol>{app.transitions.map((e,i) => <li key={i}>{e.stage} · {eventTime(e.at)}</li>)}</ol>
@@ -164,7 +168,7 @@ function Details({ app, state, edit, tasks, openTask }: {
       <h2>Checklist{!archived && <button onClick={() => edit({ mode: "check", app })}><Plus />Add requirement</button>}</h2>
       {!app.checks.length && <p className="career-message">No document or onboarding requirements recorded.</p>}
       {app.checks.map(c => <div className="career-item" key={c.id}>
-        <div><strong>{c.name}</strong><p>{c.status}{c.due && ` · Due ${c.due}`}</p>{c.source && <p>Source: {c.source}</p>}</div>
+        <div><strong>{c.name}</strong><p>{c.status}{c.due && ` · Due ${displayDate(c.due)}`}</p>{c.source && <p>Source: {c.source}</p>}</div>
         {!archived && <button aria-label={`Edit requirement: ${c.name}`} onClick={() => edit({ mode: "check", app, check: c })}>Edit</button>}
       </div>)}
     </section>
@@ -230,7 +234,7 @@ export function Career({ state, clock, selected, select, tasks, openTask }: {
               {actions.map(x => <ActionRow key={x.key} action={x} open={select} clock={clock} />)}
             </section>
             <section><h2>Applications <span>{active.length}</span></h2>
-              {active.map(a => <ApplicationRow app={a} key={a.id} open={select} />)}
+              {active.map(a => <ApplicationRow app={a} key={a.id} open={select} clock={clock} />)}
             </section>
           </> : tab === "Offers" ? <Comparison apps={active} open={select} />
           : tab === "Onboarding" ? <Onboarding apps={active} open={select} />
@@ -239,7 +243,7 @@ export function Career({ state, clock, selected, select, tasks, openTask }: {
             {stages.map(stage => {
               const group = active.filter(a => a.stage === stage);
               return !!group.length && <section key={stage}><h2>{stage}<span>{group.length}</span></h2>
-                {group.map(a => <ApplicationRow key={a.id} app={a} open={select} />)}
+                {group.map(a => <ApplicationRow key={a.id} app={a} open={select} clock={clock} />)}
               </section>;
             })}
           </> : <>
@@ -247,7 +251,7 @@ export function Career({ state, clock, selected, select, tasks, openTask }: {
               value={term} onChange={e => search(e.target.value)} /></label>
             {!matches.length && <p className="empty">{term ? "No matches. Try another search." :
               tab === "Archived" ? "No archived applications." : "No current applications."}</p>}
-            {matches.map(a => <ApplicationRow key={a.id} app={a} open={select} />)}
+            {matches.map(a => <ApplicationRow key={a.id} app={a} open={select} clock={clock} />)}
           </>}
       </>}
     </>}

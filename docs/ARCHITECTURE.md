@@ -30,7 +30,7 @@ The browser follows OAuth redirects. The planner makes same-origin task, habit, 
 
 | Layer | In use | Boundary |
 | --- | --- | --- |
-| UI | Next.js 16 App Router, React 19, Tailwind CSS 4, custom CSS, Lucide React | Dynamic root page and client workspace with the [Obsidian design system](DESIGN_SYSTEM.md). |
+| UI | Next.js 16 App Router, React 19, Tailwind CSS 4, custom CSS, Lucide React | Dynamic root page and client workspace with the [Midnight Iris design system](DESIGN_SYSTEM.md). |
 | Contracts | Strict TypeScript, Zod 4 | Shared task, habit, goal, journal, review, write, cursor and response shapes. |
 | Data | `@supabase/ssr`, `@supabase/supabase-js`, Supabase Auth, PostgreSQL, RLS, SQL migrations | Cookie-backed user client; database RPC for writes. No ORM. |
 | Preview | Browser IndexedDB | Independent development data only. |

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, Flag, History, LoaderCircle } from "lucide-react";
 import { categories, priorities, task, zone, type Activity, type Task } from "../lib/tasks";
 import { EditorConnection } from "./pwa";
+import { displayDate } from "./display-date";
 import type { SyncState } from "../lib/sync";
 
 const fields = {
@@ -32,7 +33,10 @@ export function TaskEditor({ item, state, save, cancel, loadHistory, careerLinke
     return () => {
       element.close();
       // Rescheduling may have moved the invoking row out of this view.
-      if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(".add-task")?.focus();
+      if (document.activeElement === document.body) {
+        const capture = document.querySelector<HTMLElement>(matchMedia("(max-width: 767px)").matches ? ".add-task" : ".desktop-capture");
+        (capture ?? document.getElementById("tasks"))?.focus();
+      }
     };
   }, []);
   useLayoutEffect(() => {
@@ -127,7 +131,7 @@ export function TaskEditor({ item, state, save, cancel, loadHistory, careerLinke
             </div>
             <label htmlFor="description">Description</label>
             <textarea id="description" name="description" rows={2} maxLength={2000} defaultValue={item.description ?? ""} />
-            <p>{careerLinked ? "Edit the deadline in Career. Task reminder settings apply." : "Optional dates and times in IST. No deadline alerts."}</p>
+            <p>{careerLinked ? "Edit the deadline in Career. Task reminder settings apply." : "Optional dates and times in IST. Plans and deadlines are independent."}</p>
           </fieldset>
         </div>
         <footer hidden={history}>
@@ -158,7 +162,7 @@ export function TaskEditor({ item, state, save, cancel, loadHistory, careerLinke
 }
 
 function planLabel(day: string | null, time: string | null) {
-  return day ? [day, time].filter(Boolean).join(" ") : "Inbox";
+  return day ? [displayDate(day), time].filter(Boolean).join(" ") : "Inbox";
 }
 
 export function eventTime(at: string) {

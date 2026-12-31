@@ -4,6 +4,7 @@ import { completed, progress, type Goal, type Milestone, type Observation } from
 import { ruleOn, status, type HabitSnapshot } from "../lib/habits";
 import { zone, type Task } from "../lib/tasks";
 import { describe, schedule } from "./habits";
+import { displayDate, displayRange } from "./display-date";
 import type { GoalDraft } from "./goal-editor";
 import type { GoalState } from "./use-goals";
 import type { HabitState } from "./use-habits";
@@ -17,7 +18,7 @@ const timestamp = new Intl.DateTimeFormat("en-IN", { timeZone: zone, dateStyle: 
 export function nextStep(g: Goal, tasks: Task[], data?: HabitSnapshot) {
   const { next, reached } = progress(g);
   if (g.archived || reached) return;
-  if (next) return next.name + (next.due ? ` · ${next.due}` : "");
+  if (next) return next.name + (next.due ? ` · ${displayDate(next.due)}` : "");
   const task = tasks.find(t => !t.done && g.tasks.includes(t.id));
   if (task) return task.title;
   return data?.habits.find(h => g.habits.includes(h.id) && (!h.retired || h.retired > data.today) &&
@@ -48,7 +49,7 @@ function Chart({ rows, unit }: { rows: Observation[]; unit: string }) {
   const points = values.map((value, i) =>
     `${4 + i * 392 / (values.length - 1)},${high === low ? 50 : 94 - (value - low) * 88 / (high - low)}`);
   return <figure className="goal-chart">
-    <figcaption>By entry · {rows[0].day} to {rows.at(-1)!.day} · {low}–{high} {unit}</figcaption>
+    <figcaption>By entry · {displayRange(rows[0].day, rows.at(-1)!.day)} · {low}–{high} {unit}</figcaption>
     <svg viewBox="0 0 400 100" aria-hidden="true">
       <polyline points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth="2" />
       {points.map((p,i) => <circle key={i} cx={p.split(",")[0]} cy={p.split(",")[1]} r="3" fill="currentColor" />)}
@@ -79,10 +80,10 @@ function History({ goal, state, edit }: Props) {
       {rows.toReversed().map(point => {
         const prior = revisions.get(point.entry)!.slice(0,-1);
         return <div className="goal-row" key={point.entry}>
-          <div><strong>{point.value} {goal.unit}</strong> · {point.day}
+          <div><strong>{point.value} {goal.unit}</strong> · {displayDate(point.day)}
             {point.note && <p>{point.note}</p>}
             {prior.length > 0 && <details><summary>Correction history</summary>
-              {prior.map(o => <p key={o.seq}>{o.day} · {o.value} {goal.unit}{o.note && ` · ${o.note}`} · Entered {timestamp.format(new Date(o.at))} IST</p>)}
+              {prior.map(o => <p key={o.seq}>{displayDate(o.day)} · {o.value} {goal.unit}{o.note && ` · ${o.note}`} · Entered {timestamp.format(new Date(o.at))} IST</p>)}
               <p>Corrected {timestamp.format(new Date(point.at))} IST</p>
             </details>}
           </div>
@@ -105,7 +106,7 @@ function Milestones({ goal, state, edit }: Props) {
         onClick={() => void state.save({ ...key, action:"complete", step:m.step, done:!checked })}>
         {checked ? <Check /> : <Circle />}</button>}
       <div><strong>{m.name}</strong>
-        <p>{checked ? "Completed" : "Open"}{m.due && <> · Due <time>{m.due}</time></>} · Order {m.position}</p>
+        <p>{checked ? "Completed" : "Open"}{m.due && <> · Due <time dateTime={m.due}>{displayDate(m.due)}</time></>} · Order {m.position}</p>
         {!!m.events.length && <details><summary>Changes</summary>
           {m.events.map((e,i) => <p key={i}>{e.done ? "Completed" : "Reopened"} · {timestamp.format(new Date(e.at))} IST</p>)}
         </details>}
@@ -153,7 +154,7 @@ function Links({ goal, state, sources }: Omit<Props,"edit"> & { sources: Sources
     {!data && !habits.error && <p>Loading habits…</p>}
     {tasks.filter(t => goal.tasks.includes(t.id)).map(t => <div className="goal-row" key={t.id}>
       <button className="goal-source" disabled={state.saving} onClick={() => openTask(t)}>
-        <span>{t.title}<small>Task · {t.done ? "Completed" : "Open"}{t.planned && ` · Planned ${t.planned}`}</small></span><ArrowUpRight />
+        <span>{t.title}<small>Task · {t.done ? "Completed" : "Open"}{t.planned && ` · Planned ${displayDate(t.planned)}`}</small></span><ArrowUpRight />
       </button>{unlink("task",t.id,t.title)}
     </div>)}
     {data && goal.habits.map(id => {
@@ -161,9 +162,9 @@ function Links({ goal, state, sources }: Omit<Props,"edit"> & { sources: Sources
       if (!h) return <p key={id}>Linked habit unavailable. Refresh to check again.</p>;
       return <div className="goal-row" key={id}>
         <button className="goal-source" disabled={state.saving} onClick={() => openHabit(id)}>
-          <span>{h.name}<small>Habit · {h.retired && h.retired <= state.today ? `Retired ${h.retired}` :
+          <span>{h.name}<small>Habit · {h.retired && h.retired <= state.today ? `Retired ${displayDate(h.retired)}` :
             describe(h,state.today,data.logs.find(l => l.id === id))}
-            {h.retired && h.retired > state.today && ` · Retires ${h.retired}`} · {schedule(ruleOn(h,state.today) ?? h.rules[0])}</small></span>
+            {h.retired && h.retired > state.today && ` · Retires ${displayDate(h.retired)}`} · {schedule(ruleOn(h,state.today) ?? h.rules[0])}</small></span>
           <ArrowUpRight />
         </button>{unlink("habit",id,h.name)}
       </div>;
@@ -192,7 +193,7 @@ export function GoalReview({ goal, state, edit, sources, back }: Props & { sourc
   return <>
     <button className="goal-back" disabled={state.saving} onClick={back}>← Back to goals</button>
     <h1>{goal.name}</h1>
-    <p className="overview">{goal.category} · {goal.start} – {goal.due ?? "Open-ended"} · {goal.archived && "Archived · "}
+    <p className="overview">{goal.category} · {goal.due ? displayRange(goal.start, goal.due) : `${displayDate(goal.start)} – Open-ended`} · {goal.archived && "Archived · "}
       {reached ? "Target reached" : goal.archived ? "Target not reached" : "Active"}</p>
     {goal.why && <p className="goal-why">{goal.why}</p>}
     {goal.description && <p>{goal.description}</p>}
@@ -207,7 +208,7 @@ export function GoalReview({ goal, state, edit, sources, back }: Props & { sourc
       <button disabled={state.saving} onClick={() => void state.save({ id:goal.id, version:goal.version, action:"archive", archived:!goal.archived })}>
         {goal.archived ? "Restore goal" : "Archive goal"}</button>
     </div>
-    {goal.kind === "numeric" && goal.start > state.today && !goal.archived && <p>Recording opens on {goal.start} IST.</p>}
+    {goal.kind === "numeric" && goal.start > state.today && !goal.archived && <p>Recording opens on {displayDate(goal.start)} IST.</p>}
     {goal.kind === "numeric" && <History goal={goal} state={state} edit={edit} />}
     <Milestones goal={goal} state={state} edit={edit} />
     <Links goal={goal} state={state} sources={sources} />

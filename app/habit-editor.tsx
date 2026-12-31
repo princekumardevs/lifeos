@@ -4,6 +4,7 @@ import { daily, habitItem, kinds, measured, routines, ruleOn, weekdays,
 import { shift } from "../lib/tasks";
 import type { HabitState } from "./use-habits";
 import { EditorConnection } from "./pwa";
+import { displayDate } from "./display-date";
 
 export type HabitDraft = { mode: "create" } | { mode: "edit" | "retire"; habit: Habit }
   | { mode: "log"; habit: Habit; day: string; log?: HabitLog };
@@ -78,10 +79,10 @@ export function HabitEditor({ draft, state, close }: {
       <h2 id="habit-editor-title">{title}</h2>
       <div className="editor-body">
         <fieldset disabled={saving || discard}>
-          {draft.mode === "retire" ? <p>Retire {draft.habit.name} from {shift(today, 1)} IST? History stays available. Retirement is permanent.</p>
+          {draft.mode === "retire" ? <p>Retire {draft.habit.name} from {displayDate(shift(today, 1))} IST? History stays available. Retirement is permanent.</p>
             : draft.mode === "log" ? <>
               <strong>{draft.habit.name}</strong>
-              <p>{draft.day} · IST{dated?.target && ` · Target ${dated.target} ${dated.unit}`}</p>
+              <p>{displayDate(draft.day)} · IST{dated?.target && ` · Target ${dated.target} ${dated.unit}`}</p>
               {measured(kind) && <label>Achieved ({dated?.unit})
                 <input name="value" type="number" inputMode="decimal" required min="0" max="1000000000"
                   step="0.001" defaultValue={draft.log?.value ?? ""} />
@@ -128,7 +129,7 @@ export function HabitEditor({ draft, state, close }: {
                     }}>{n ? weekdays[n - 1] : "Daily"}</button>)}
                 </div>
               </fieldset>
-              {h && <p>Target, unit and weekday changes start {h.start > today ? h.start : shift(today, 1)}. Earlier days keep their rules.</p>}
+              {h && <p>Target, unit and weekday changes start {displayDate(h.start > today ? h.start : shift(today, 1))}. Earlier days keep their rules.</p>}
               <label>Description (optional)<textarea name="description" rows={2} maxLength={2000} defaultValue={h?.description ?? ""} /></label>
             </>}
         </fieldset>

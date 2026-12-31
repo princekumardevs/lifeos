@@ -18,7 +18,7 @@ export function ThemeSwitch() {
       const root = document.documentElement;
       const theme = root.dataset.theme === "light" ? "dark" : "light";
       root.dataset.theme = theme;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#ffffff" : "#090909");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f7f6fb" : "#11131d");
       document.cookie = `lifeos-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
     }}>
       <span className="to-light" title="Switch to light mode">

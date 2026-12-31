@@ -5,7 +5,7 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     viewportFit: "cover",
     interactiveWidget: "resizes-content",
-    themeColor: (await cookies()).get("lifeos-theme")?.value === "light" ? "#ffffff" : "#090909",
+    themeColor: (await cookies()).get("lifeos-theme")?.value === "light" ? "#f7f6fb" : "#11131d",
   };
 }
 export const metadata = {

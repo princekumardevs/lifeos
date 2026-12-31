@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Flag, LayoutGrid, List, Plus, Target } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Flag, LayoutGrid, List, Plus, SlidersHorizontal, Target } from "lucide-react";
+import { displayDate, displayRange } from "./display-date";
 import { overlaps, progress, type Goal } from "../lib/goals";
 import { zone } from "../lib/tasks";
 import { GoalEditor, type GoalDraft } from "./goal-editor";
@@ -9,7 +10,7 @@ import type { GoalState } from "./use-goals";
 function Feedback({ state }: { state: GoalState }) {
   const { data, error, synced } = state;
   if (error) return <div role="alert" className="notice">
-    <span>{error}{data && synced && ` May be out of date · Last goal sync ${new Date(synced).toLocaleString("en-IN", { timeZone:zone })} IST`}</span>
+    <span>{error}{data && synced && ` May be out of date · Last goal sync ${new Date(synced).toLocaleString("en-IN", { timeZone: zone, dateStyle: "medium", timeStyle: "medium" })} IST`}</span>
     <button onClick={state.refresh}>Retry goals</button>
   </div>;
   if (!data) return <p aria-live="polite">Loading goals…</p>;
@@ -30,7 +31,7 @@ export function TodayGoals({ state, open, disabled }: { state: GoalState; open: 
     {!!actions.length && <section>
       <h2><Flag />Next milestones</h2>
       {actions.map(({ g, next }) => <button key={g.id} className="evidence" disabled={disabled} onClick={() => open(g.id)}>
-        <span>{next.name}<small>{g.name}{next.due && ` · Due ${next.due}`}</small></span><ChevronRight />
+        <span>{next.name}<small>{g.name}{next.due && ` · Due ${displayDate(next.due)}`}</small></span><ChevronRight />
       </button>)}
     </section>}
   </>;
@@ -71,7 +72,7 @@ function Board({ state, goals, year, setYear, edit, open }: {
             <ArrowUpRight /></span>
           <strong>{g.name}</strong>
           {g.why && <span className="vision-why">{g.why}</span>}
-          <span className="goal-meta vision-range">{g.start} – {g.due ?? "Open-ended"}
+          <span className="goal-meta vision-range">{g.due ? displayRange(g.start, g.due) : `${displayDate(g.start)} – Open-ended`}
             {(g.due ? g.start.slice(0,4) !== g.due.slice(0,4) : g.start.slice(0,4) < y) && " · Multi-year"}</span>
           <Measurement goal={g} />
         </button>)}
@@ -84,6 +85,7 @@ export function Goals({ state, sources, selected, select }: {
 }) {
   const [draft, setDraft] = useState<GoalDraft>();
   const [board, setBoard] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [year, setYear] = useState(Number(state.today.slice(0,4)));
   const [query, search] = useState("");
   const [status, setStatus] = useState("");
@@ -129,27 +131,35 @@ export function Goals({ state, sources, selected, select }: {
       </div>
       {board ? <Board state={state} goals={all} year={year} setYear={setYear} open={select} edit={edit} /> :
         !all.length ? <div className="empty"><Target /><p>No goals yet. Add a numeric target or a set of milestones.</p></div> : <>
-          <div className="goal-filters">
-            <label>Search goals<input type="search" value={query} onChange={e => search(e.target.value)} /></label>
-            <label>Status<select value={status} onChange={e => setStatus(e.target.value)}>
-              <option value="">Unarchived</option>{["Active","Reached","Archived"].map(s => <option key={s}>{s}</option>)}
-            </select></label>
-            <label>Category<select value={category} onChange={e => setCategory(e.target.value)}>
-              <option value="">All areas</option>{[...new Set(all.map(g => g.category))].map(a => <option key={a}>{a}</option>)}
-            </select></label>
-          </div>
-          <details><summary>Planned dates · {from || to ? `${from || "Any"} – ${to || "Any"}` : "All periods"}</summary>
-            <div className="fields">
-              <label>From<input type="date" max={to} value={from} onChange={e => setFrom(e.target.value)} /></label>
-              <label>Through<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)} /></label>
+          <button className="goal-filter-toggle" aria-expanded={expanded} aria-controls="goal-search"
+            onClick={() => setExpanded(!expanded)}>
+            <SlidersHorizontal />Search and filters{(query.trim() || status || category || from || to) && " · Applied"}
+          </button>
+          <div id="goal-search">
+            <div className="goal-filters">
+              <label>Search goals<input type="search" value={query} onChange={e => search(e.target.value)} /></label>
+              <label>Status<select value={status} onChange={e => setStatus(e.target.value)}>
+                <option value="">Unarchived</option>{["Active","Reached","Archived"].map(s => <option key={s}>{s}</option>)}
+              </select></label>
+              <label>Category<select value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">All areas</option>{[...new Set(all.map(g => g.category))].map(a => <option key={a}>{a}</option>)}
+              </select></label>
             </div>
-          </details>
+            <details>
+              <summary>Planned dates · {from && to ? displayRange(from, to) : from ? `From ${displayDate(from)}`
+                : to ? `Through ${displayDate(to)}` : "All periods"}</summary>
+              <div className="fields">
+                <label>From<input type="date" max={to} value={from} onChange={e => setFrom(e.target.value)} /></label>
+                <label>Through<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)} /></label>
+              </div>
+            </details>
+          </div>
           {from && to && from > to ? <p role="alert">Choose an end date on or after the start.</p> :
             !visible.length ? <p>No goals match. Try another status or period.</p> :
               visible.map(g => {
                 const next = nextStep(g,sources.tasks,sources.habits.data);
                 return <button key={g.id} className="goal-card" onClick={() => select(g.id)}>
-                  <span className="goal-meta">{g.category} · {g.due ? `Due ${g.due}` : "No target date"}
+                  <span className="goal-meta">{g.category} · {g.due ? `Due ${displayDate(g.due)}` : "No target date"}
                     <span>{g.archived ? "Archived" : progress(g).reached ? "Target reached" : "Active"}</span></span>
                   <strong>{g.name}<ArrowUpRight /></strong>
                   <Measurement goal={g} />

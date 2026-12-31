@@ -6,13 +6,14 @@ const offline = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LifeOS · Offline</title>
 <style>
-body{margin:0;background:#090909;color:white;font:1rem/1.5 system-ui,sans-serif;
+body{margin:0;background:#11131d;color:#f5f3ff;font:1rem/1.5 system-ui,sans-serif;
 display:grid;place-items:center;min-height:100svh}
 main{padding:24px;max-width:22rem}
 h1{font-size:1.75rem;letter-spacing:-.035em;font-weight:600}
-p{color:#b0b0b0}
-a{display:block;background:white;color:#090909;padding:12px;border-radius:8px;
+p{color:#aab0c4}
+a{display:block;background:#b7a4ff;color:#1b1530;padding:12px;border-radius:8px;
 text-align:center;text-decoration:none;font-weight:600}
+a:focus-visible{outline:2px solid #b7a4ff;outline-offset:4px}
 </style></head>
 <body><main><strong>LifeOS</strong><h1>Can’t reach LifeOS</h1>
 <p>Check your connection. Your workspace needs a connection to verify access and load current data.</p>

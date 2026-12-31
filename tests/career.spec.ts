@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Application, CareerData } from "../lib/career";
+import { navigate } from "./navigation";
 
 const local = "http://127.0.0.1:3127", cloud = "http://127.0.0.1:3128";
 const day = "2027-01-05", at = "2027-01-04T06:30:00Z";
@@ -25,6 +26,7 @@ async function create(page: Page, role: string) {
 
 test("preview: parallel roles, keyboard, search, checklist, offer, reversible archive and reload", async ({ page }) => {
   await preview(page);
+  await button(page,"More").press("Enter");
   await button(page,"Career").press("Enter");
   await button(page,"Add application").press("Enter");
   await field(page,"Role").fill("Draft");
@@ -69,7 +71,7 @@ test("preview: parallel roles, keyboard, search, checklist, offer, reversible ar
   await button(page,"Archive application").click();
   await button(page,"Restore application").waitFor();
   await page.reload();
-  await button(page,"Career").click();
+  await navigate(page, "Career");
   await expect(page.locator(".career-row")).toHaveText(/Analyst.*Selected/);
   await button(page,"Archived").click();
   await page.locator(".career-row").click();
@@ -85,7 +87,7 @@ test("preview: career task creation and existing task link update one agenda, ke
   await button(page,"Add task").click();
   await field(page,"Task").fill("Review notes");
   await button(page,"Save").click();
-  await button(page,"Career").click();
+  await navigate(page, "Career");
   await create(page,"Engineer");
   await button(page,"Add activity").click();
   await field(page,"Activity status").selectOption("Confirmed");
@@ -108,7 +110,7 @@ test("preview: career task creation and existing task link update one agenda, ke
   await button(page,"Save").click();
   await button(page,"Today").click();
   await expect(page.locator(".career-action")).toHaveCount(2);
-  await button(page,"Upcoming").click();
+  await navigate(page, "Upcoming");
   await expect(page.locator(`#agenda-${day} article`)).toHaveCount(1);
   await expect(page.locator(`#agenda-${day}`)).toContainText("15:30");
   await expect(page.locator("#agenda-2027-01-04")).toContainText("Review notes");
@@ -117,12 +119,12 @@ test("preview: career task creation and existing task link update one agenda, ke
   await page.locator(`#agenda-${day} .entry`).click();
   await expect(field(page,"Deadline date")).toHaveAttribute("readonly", "");
   await button(page,"Cancel").click();
-  await button(page,"Career").click();
+  await navigate(page, "Career");
   await page.locator(".career-row").click();
   await button(page,"Edit activity: Registration deadline").last().click();
   await field(page,"Activity status").selectOption("Cancelled");
   await button(page,"Save").click();
-  await button(page,"Upcoming").click();
+  await navigate(page, "Upcoming");
   await expect(page.locator(`#agenda-${day} article`)).toHaveCount(0);
   await button(page,"Inbox").click();
   await expect(page.locator(".entry")).toContainText("Register");
@@ -130,11 +132,11 @@ test("preview: career task creation and existing task link update one agenda, ke
 
 test("preview: competing application edits retain the losing draft and show the winner", async ({ page, context }) => {
   await preview(page);
-  await button(page,"Career").click();
+  await navigate(page, "Career");
   await create(page,"Engineer");
   const other = await context.newPage();
   await preview(other);
-  await button(other,"Career").click();
+  await navigate(other, "Career");
   await other.locator(".career-row").click();
   for (const p of [page,other]) await button(p,"Edit application").click();
   await field(page,"Role").fill("Winner");
@@ -197,12 +199,12 @@ test("cloud: failed read, bounded Today, stale data, identical retry and expired
   api.data.applications = [example("Synthetic","One","Selected"), example("Synthetic","Two","Applied")];
   await button(page,"Retry career").click();
   await expect(page.locator(".career-action")).toHaveCount(3);
-  await button(page,"Upcoming").click();
+  await navigate(page, "Upcoming");
   await expect(page.locator(`#agenda-${day} .career-action`)).toHaveCount(4);
   await page.locator(".career-action").first().click();
   await expect(button(page,"Edit application")).toBeVisible();
   api.fail = true;
-  await button(page,"Refresh").click();
+  await navigate(page, "Refresh");
   await expect(page.getByText(/Last career sync/)).toBeVisible();
   await button(page,"Edit application").click();
   await field(page,"Role").fill("Private draft");
@@ -223,6 +225,7 @@ for (const theme of ["dark","light"]) test(`career reflow, keyboard and recovery
   const api = await mock(page);
   if (theme === "light") await page.context().addCookies([{ name: "lifeos-theme", value: theme, url: cloud }]);
   await page.goto(cloud);
+  await button(page,"More").press("Enter");
   await button(page,"Career").press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
   async function inspect(name: string) {

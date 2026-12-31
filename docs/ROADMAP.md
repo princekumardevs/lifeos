@@ -142,7 +142,11 @@ JRN-001 and scoped REV-001 are implemented locally: seven private entry types, o
 - **Acceptance and verification:** use synthetic contract fixtures for missing values, units, provider outage, repeated sync and revocation. Verify permission boundaries before connection.
 - **Risk and exit:** interface availability now confirmed; hosted consumer verification and a deliberate history contract remain pending. Exit when hosted 9B checks pass and failures keep tasks usable.
 
-### Phase 10 — Learning management · Planned
+### UI/UX 2.0 — Midnight Iris · Design approved, release pending
+
+The owner approved the final [Refined Balanced](DESIGN_SYSTEM.md) design for the existing modules. Scope covers navigation, capture, Today, weekly habit history, reading and editing, Health, account and recovery. The browser uses existing contracts. See [local checks](TESTING.md#midnight-iris-local-verification). Release acceptance still requires physical Android and Windows checks, authorized hosted verification and owner sign-off. Phase 9B remains open.
+
+### Phase 10 — Learning management · Planned, paused
 
 - **Objective and scope:** organize courses, DSA attempts, study sessions, revision and retention reviews.
 - **Dependencies and boundary:** goals, tasks and duration semantics. Focus timer and advanced repetition can follow the first manual study log.

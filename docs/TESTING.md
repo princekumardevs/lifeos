@@ -183,6 +183,56 @@ All four cases now pass. The browser clock advances through a 30-second `Retry-A
 
 Lint, standalone typecheck, production build and `git diff --check` passed. **103 Node + 59 Chromium = 162 passed**, including all 158 previous tests, with zero failures or skips. Both Deno worker tests passed separately. Build and browser checks used an isolated copy without environment files, synthetic loopback data and mocked responses. Hosted acceptance remains pending.
 
+### Midnight Iris local verification
+
+Baseline `293a9592119bf90eef5cda146c925b73ec35699e` passed lint, typecheck, build, **103 Node + 59 Chromium**, Deno lint, frozen check and two worker tests, native PostgreSQL concurrency and `git diff --check`. Windows, Node 26.15.1, Next 16.5.3. Used isolated copies without environment files, loopback servers, synthetic IndexedDB fixtures and mocked API responses.
+
+The [planner tests](../tests/preview.spec.ts) cover collapsed Today history, reopening, keyboard capture, focus restoration, theme persistence and responsive navigation. [Access tests](../tests/access.spec.ts) check the phone dock and More controls, schedule-aware history reads, unavailable days, retry and session loss. [Habit tests](../tests/habits.spec.ts) check the Monday-first symbols, accessible outcomes, weighted RGB contrast and reduced motion. Continue exercising pagination, draft recovery, frozen reviews, updates, reminders, Career and Health. Habit retirement remains permanent: the [current contract](../lib/habits.ts) accepts define, retire and log.
+
+**Pre-release audit:** `origin/main` at `974884717a60d673d0157bd7a7b765bc15f0a70e` has the same tree as the baseline. Lint, typecheck, production build and whitespace checks passed. **103 Node + 61 Chromium = 164 passed**, zero failed or skipped. The 59 original browser cases remain covered, including the renamed 320px navigation case. The two new weekly history cases cover sparse schedules, a full week across New Year, partial failure, retry, 401 and a late response after 403. Two daily habits shared six additional reads on Sunday. Retrying a single unavailable date originally repeated all six requests; it now issues one. A full refresh still rechecks the week.
+
+A separate loopback check held a weekly response open while capturing a task. A 401 on task save cleared the workspace. After simulated reauthorization, releasing the old response with cancellation disabled left the fresh workspace intact and Cache Storage, IndexedDB, local storage and session storage empty.
+
+Earlier verification of the unchanged backend passed Deno lint, frozen check and both worker tests. Native PostgreSQL 17.12 returned ten distinct claims, recovered only the five rolled back and authorized one of two simultaneous starts.
+
+For visual review, save synthetic images **outside Git** with `LIFEOS_SCREENSHOTS`, `HEALTH_SCREENSHOTS` and `CAREER_SCREENSHOTS` for the browser suite. Compare populated Today, tasks, personal modules, account, Reminders, capture and recovery at 390 × 844 and 1440 × 960 in both themes. Inspect the dock and editor footer while scrolling. Full-page screenshots can draw the fixed dock across the middle of the image.
+
+**Contrast:** the minimum tested solid text pair was 6.38:1 in dark and 5.10:1 in light; the primary action measured 8.16:1 and 6.34:1. Control outlines on the canvas, sidebar, surface and elevated backgrounds measured at least 3.51:1 and 3.74:1 respectively. Check rendered mixed colors, state symbols and focus indicators in addition to the token tests. These results cover specific pairs and flows; accessibility acceptance requires manual testing.
+
+**Reflow and keyboard:** a separate Chromium review of the production build checked 320, 360, 390, 768, 1024, 1440 and 1920 CSS px at 100% and 200% root text size in both themes. No horizontal page overflow was detected. The axe WCAG A/AA rules selected for the 390 and 1440px screens reported no violations. At 200% browser zoom (1422 → 711 CSS px), Today with 1,001 tasks including a 120-character unbroken title, capture, More and Journal fit horizontally. Keyboard traversal checked focus in the editor. Visual review led to fixes for wrapping tablet labels, a clipped editor heading at short heights and date-field sizing.
+
+**Initial local performance, before the pre-release audit:** unthrottled Chromium against separate production builds on loopback. Used the same synthetic Today fixture (14 tasks, four habits, three goals, three applications and a Health response). Open capture, type a title, discard, navigate to All tasks and return. Medians of five runs per width after one warm-up, with fresh browser contexts:
+
+| Width | LCP before → after | CLS before → after | Longest observed interaction event before → after |
+| --- | --- | --- | --- |
+| 390px | 160 → 172 ms | 0 → 0 | 24 → 24 ms |
+| 1440px | 164 → 184 ms | 0 → 0.036 | 32 → 32 ms |
+
+The first 390px load measured 548 → 784 ms. The modest desktop shift appeared as supporting modules loaded. Track this on slower connections. These are short lab samples with synthetic responses; event durations do not establish field INP or production performance.
+
+**Audit measurements:** alternated the baseline and UI production builds over seven pairs of fresh server and Chromium launches per round. In each launch, measured Today at 390px twice and 1440px twice using separate browser contexts. Recorded navigation timing, LCP and layout-shift sources before interaction.
+
+- First mobile LCP medians were 648 → 744 ms in the investigation and 556 → 552 ms in the final comparison. The final first-response medians were 394 → 375 ms. On the second mobile navigation the final LCP medians were 168 → 188 ms. The 236 ms first-load difference did not repeat consistently. Mobile CLS stayed zero.
+- Health and Journal moved down about 270px as four scheduled habits loaded. Reserving the heading and a short routine during the initial desktop read reduced median 1440px CLS from 0.036 to 0.016 (baseline 0). The reservation ends on success or failure. With the habit response deliberately delayed, the fix reduced CLS for one, two, four and eight habits. With zero habits it increased CLS from 0.008 to 0.015 as the space collapsed. No habit count is persisted or assumed in the displayed data.
+
+**Final polish · 30–31 December 2026.** The fetched `origin/main` and `ui/midnight-iris` both pointed to `9748847`. The comparison below uses the uncommitted Midnight Iris workspace at the start of polish as its baseline. No production records or credentials were used.
+
+- [Weekly history](../tests/access.spec.ts): switching from Sunday to Saturday in a fully loaded week originally sent seven requests. The selected day now gets one fresh read. Its outcome replaces the old value when moving back. A full refresh still reads all seven dates, a partial retry reads just the failed date, and a delayed 401 from an abandoned week cannot displace the new view. Current 401/403 responses clear the workspace.
+- [Mobile Goals](../tests/goals.spec.ts): keyboard disclosure, Tab to search, retained filters, applied indicator and desktop resize. [Planner](../tests/preview.spec.ts): focus group membership under concurrent edits, distinct plan times, missed dates, priority and deadlines. [Health](../tests/health.spec.ts): a rest plan can have a completed recorded session; zero and absent measurements stay distinct.
+- PWA review: theme and offline-page styling only. The worker still handles just the exact root GET navigation, uses a generic no-store offline response and leaves API traffic, updates, notifications and Cache Storage behavior unchanged. The schema, migrations, auth, server routes for private data and data contracts match the fetched baseline.
+- Compared the generated workers before and after polish. Only the build timestamp differed. The final static assets contained none of the checked FitTrack URL/token variable names, upstream summary path, private key names or reminder claim and dispatch RPC names.
+- Date checks in Kolkata, Los Angeles and Auckland covered years 0001 and 9999, leap day, a week crossing New Year, a single-day range and the IST midnight boundary. Native date fields follow browser formatting.
+
+Final local checks: lint, standalone TypeScript, production build, **103 Node (including PGlite), 61 Playwright and 2 Deno tests passed**, zero skipped. Deno lint and frozen check passed. PostgreSQL 17.12 verified ten distinct claims, recovery of only the five rolled back and exactly one authorization for two concurrent starts. During verification, temporary files disappeared from the isolated checkouts. Restored them from the workspace, compared all 108 files in `app`, `tests`, `lib`, `public` and `supabase` with the final test copy and repeated the checks.
+
+The local review package contains 136 synthetic PNGs and an HTML index, both themes at 390 × 844, 768 × 960 and 1440 × 960. It includes separate mobile filters, task and habit histories, review editing, and a completed session on a scheduled rest day. The selected axe-core 4.14.1 WCAG A/AA rules reported no violations on the inspected workspace states. Width checks at 100% and 200% root text size found no horizontal overflow in the tested containers.
+
+**Performance before → after polish.** Seven alternating pairs of fresh production server and Chromium launches on Windows, unthrottled loopback, same synthetic Today fixture as above. Each launch used separate contexts for two mobile then two desktop navigations. Median first 390px LCP was 544 → 540 ms, first response 372 → 366 ms, second navigation LCP 172 → 168 ms, CLS 0 → 0. First 1440px navigation LCP was 180 → 176 ms and CLS 0.0158 → 0.0092. The earlier first-load increase did not reproduce consistently. Small timing differences are within run-to-run variation.
+
+With four habits, Health moved 83px as habits loaded, down from 138px. The 15rem desktop loading reservation favors a populated routine. Separate delayed-response samples for 0, 1, 2, 4 and 8 habits measured CLS of 0.0151 → 0.0189, 0.0105 → 0.0137, 0.0073 → 0.0102, 0.0168 → 0.0123 and 0.0291 → 0.0275 respectively. Shorter lists leave more space to collapse. No habit counts are stored. These are local lab samples only.
+
+**Design approved; release acceptance still open:** actual Android keyboard, safe areas, TalkBack, Windows keyboard and pointer, installation, cross-device behavior, authorized hosted verification and owner release sign-off. Measure the additional Habits list requests on the target connection (up to six daily reads, independent of habit count). Keep staging and production evidence separate.
+
 ### CI
 
 [GitHub Actions](../.github/workflows/ci.yml) runs on push and pull request with read-only contents permission, cancelling superseded runs for the same ref. The Ubuntu job uses Node 24 and npm cache, then `npm ci`, typecheck, lint, Node tests, production build, `npx playwright install --with-deps --only-shell chromium` and browser tests. No cloud credentials are configured by the workflow. Its build does not verify production secrets, deployment, OAuth or recovery.
